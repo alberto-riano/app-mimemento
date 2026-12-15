@@ -1,0 +1,45 @@
+# MiMemento
+
+App de iPhone para uso propio que lleva la cuenta de las películas, series, libros y obras de teatro o musicales: qué tienes pendiente, qué estás viendo o leyendo, qué has terminado, tu nota del 1 al 10 y tu reseña. Una mezcla de Filmaffinity y Goodreads. SwiftUI, SwiftData y Swift Charts, sin dependencias externas. Los datos se guardan solo en el iPhone.
+
+## Clave de TMDB
+
+Las películas y series se buscan en [TMDB](https://www.themoviedb.org), que pide una clave gratuita: créala en <https://www.themoviedb.org/settings/api> (vale la **API Key** o el **token de lectura**). Hay dos formas de dársela a la app:
+
+- **En la compilación**: copia `Config/Secrets.example.xcconfig` como `Config/Secrets.xcconfig` y pon la clave. Ese archivo no se sube a git.
+- **En la app**: escríbela en **Ajustes > Películas y series**. Manda sobre la de la compilación.
+
+Los libros se buscan en [Open Library](https://openlibrary.org), que no pide clave. El teatro y los musicales se apuntan a mano.
+
+## Instalar en el iPhone
+
+1. Abre `MiMemento.xcodeproj` en Xcode.
+2. En el target **MiMemento > Signing & Capabilities**, comprueba el equipo de desarrollador.
+3. Conecta el iPhone, selecciónalo como destino y pulsa **Run**. Requiere iOS 18 o posterior.
+
+O por TestFlight, sin cable:
+
+```bash
+./testflight.sh
+```
+
+Compila, firma y sube la app. La primera vez hay que crear la app en App Store Connect con el identificador `com.albertoriano.mimemento` y añadirse a un grupo de pruebas internas (el certificado **Apple Distribution** es el mismo que el de Gastos). El equipo se puede cambiar con `TEAM_ID=XXXX ./testflight.sh`. Cada versión de TestFlight caduca a los 90 días.
+
+## Cómo funciona
+
+- **Biblioteca**: todo junto o filtrado por tipo, en secciones En curso, Pendientes, Terminados y Abandonados. Se busca por título, autor, sala o género y se ordena por fecha, nota o título. Deslizando a la derecha se marca como visto o leído.
+- **Añadir**: con el botón + eliges el tipo, buscas en el catálogo y completas estado, nota y reseña antes de guardarla. Si no aparece, se puede añadir a mano.
+- **Ficha**: estado, nota, favorita, por dónde vas (página o temporada), fechas, reseña y la ficha editable.
+- **Estadísticas**: lo terminado por año, por mes y tipo, el reparto de notas y lo mejor puntuado.
+- **Copia de seguridad**: en Ajustes se exporta toda la biblioteca a un JSON y se importa sin duplicar.
+- Al pasar a «Viendo» o «Leyendo» se apunta la fecha de inicio, y al pasar a «Visto» o «Leído» la de fin. Se pueden cambiar.
+
+Las obras guardan el tipo y el estado como texto, así que se pueden añadir tipos nuevos (conciertos, videojuegos…) sin migrar la base de datos.
+
+## Tests
+
+```bash
+xcodebuild test -project MiMemento.xcodeproj -scheme MiMemento -destination 'platform=iOS Simulator,name=iPhone 17'
+```
+
+Esta app usa la API de TMDB, pero TMDB no la avala ni la certifica.

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Clave de TMDB que llega de Config/Secrets.xcconfig. El resto del Info.plist lo genera Xcode. -->
+	<key>TMDBAPIKey</key>
+	<string>$(TMDB_API_KEY)</string>
+</dict>
+</plist>

@@ -1,0 +1,123 @@
+import SwiftUI
+
+enum Theme {
+    /// Un color por tipo de obra (claro, oscuro), de la paleta validada para daltonismo de Gastos.
+    static func color(_ kind: MediaKind) -> Color {
+        let pair: (UInt32, UInt32) = switch kind {
+        case .movie: (0x257DE0, 0x338CED)
+        case .series: (0x6A4CE2, 0x9887EF)
+        case .book: (0x00B894, 0x00A888)
+        case .theater: (0xF47230, 0xE76624)
+        case .musical: (0xEE7FAC, 0xE24D8B)
+        }
+        return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: pair.1) : UIColor(hex: pair.0) })
+    }
+
+    /// Color de una nota: rojo para las bajas, ámbar para las medias, verde para las altas.
+    static func color(score: Int) -> Color {
+        switch score {
+        case ..<5: Color(uiColor: UIColor(hex: 0xEC4647))
+        case 5...6: Color(uiColor: UIColor(hex: 0xF2A600))
+        default: Color(uiColor: UIColor(hex: 0x008A17))
+        }
+    }
+}
+
+private extension UIColor {
+    convenience init(hex: UInt32) {
+        self.init(
+            red: CGFloat(hex >> 16 & 0xFF) / 255,
+            green: CGFloat(hex >> 8 & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255,
+            alpha: 1
+        )
+    }
+}
+
+/// Portada en proporción 2:3. Sin imagen, muestra el icono del tipo sobre su color.
+struct CoverImage: View {
+    let url: URL?
+    let kind: MediaKind
+    var width: CGFloat = 48
+    @ScaledMetric private var scale = 1
+
+    var body: some View {
+        let width = width * scale
+        let height = width * 1.5
+        AsyncImage(url: url) { phase in
+            if let image = phase.image {
+                image.resizable().scaledToFill()
+            } else {
+                ZStack {
+                    Theme.color(kind).opacity(0.15)
+                    Image(systemName: kind.symbol)
+                        .font(.system(size: width * 0.4, weight: .semibold))
+                        .foregroundStyle(Theme.color(kind))
+                }
+            }
+        }
+        .frame(width: width, height: height)
+        .clipShape(.rect(cornerRadius: width * 0.1))
+        .overlay { RoundedRectangle(cornerRadius: width * 0.1).strokeBorder(.quaternary, lineWidth: 0.5) }
+        .accessibilityHidden(true)
+    }
+}
+
+/// La nota en un cuadrado de color, como en Filmaffinity.
+struct ScoreBadge: View {
+    let score: Int
+    @ScaledMetric private var size = 30
+
+    var body: some View {
+        Text("\(score)")
+            .font(.system(size: size * 0.5, weight: .bold, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(Theme.color(score: score), in: .rect(cornerRadius: size * 0.22))
+            .accessibilityLabel("Nota \(score) de 10")
+    }
+}
+
+/// Elegir nota del 1 al 10. Tocar la nota elegida la quita.
+struct RatingControl: View {
+    @Binding var rating: Int?
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(1...10, id: \.self) { score in
+                let selected = rating == score
+                let filled = (rating ?? 0) >= score
+                Button {
+                    rating = selected ? nil : score
+                } label: {
+                    Text("\(score)")
+                        .font(.callout.weight(selected ? .bold : .regular))
+                        .monospacedDigit()
+                        .frame(maxWidth: .infinity, minHeight: 34)
+                        .foregroundStyle(filled ? .white : .primary)
+                        .background(
+                            filled ? AnyShapeStyle(Theme.color(score: rating ?? score)) : AnyShapeStyle(.fill.tertiary),
+                            in: .rect(cornerRadius: 6)
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(score)")
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .sensoryFeedback(.selection, trigger: rating)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Nota")
+    }
+}
+
+struct KindLabel: View {
+    let kind: MediaKind
+
+    var body: some View {
+        Label(kind.name, systemImage: kind.symbol)
+            .font(.caption.weight(.medium))
+            .foregroundStyle(Theme.color(kind))
+    }
+}

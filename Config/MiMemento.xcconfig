@@ -1,0 +1,5 @@
+// Ajustes compartidos del target MiMemento.
+// La clave de TMDB va en Config/Secrets.xcconfig, que no se sube a git (copia Secrets.example.xcconfig).
+// Si falta, la app compila igual y la clave se puede escribir en Ajustes.
+TMDB_API_KEY =
+#include? "Secrets.xcconfig"

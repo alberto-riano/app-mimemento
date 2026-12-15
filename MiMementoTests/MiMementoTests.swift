@@ -1,0 +1,150 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import MiMemento
+
+struct TMDBParsingTests {
+    @Test func parsesMovieSearch() throws {
+        let json = """
+        {"page":1,"results":[
+          {"id":693134,"title":"Dune: Parte dos","original_title":"Dune: Part Two","release_date":"2024-02-27","overview":"Paul Atreides se une a los Fremen.","poster_path":"/abc.jpg"},
+          {"id":1,"title":"","release_date":""}
+        ]}
+        """
+        let results = try TMDBClient.parseSearch(Data(json.utf8), kind: .movie)
+        #expect(results.count == 1)
+        let dune = try #require(results.first)
+        #expect(dune.externalID == "693134")
+        #expect(dune.year == 2024)
+        #expect(dune.originalTitle == "Dune: Part Two")
+        #expect(dune.coverURL?.absoluteString == "https://image.tmdb.org/t/p/w500/abc.jpg")
+    }
+
+    @Test func parsesSeriesSearchAndDetails() throws {
+        let search = """
+        {"results":[{"id":95396,"name":"Separación","original_name":"Severance","first_air_date":"2022-02-17","overview":"","poster_path":null}]}
+        """
+        let result = try #require(try TMDBClient.parseSearch(Data(search.utf8), kind: .series).first)
+        #expect(result.title == "Separación")
+        #expect(result.coverURL == nil)
+
+        let details = """
+        {"overview":"Mark lidera un equipo.","number_of_seasons":2,"episode_run_time":[50],
+         "genres":[{"id":18,"name":"Drama"}],"created_by":[{"name":"Dan Erickson"}],"credits":{"crew":[]},"poster_path":"/s.jpg"}
+        """
+        let full = try TMDBClient.parseDetails(Data(details.utf8), into: result)
+        #expect(full.creator == "Dan Erickson")
+        #expect(full.seasons == 2)
+        #expect(full.genres == ["Drama"])
+        #expect(full.synopsis == "Mark lidera un equipo.")
+        #expect(full.coverURL != nil)
+    }
+
+    @Test func movieDetailsTakeDirectorsAndRuntime() throws {
+        let base = SearchResult(kind: .movie, source: TMDBClient.source, externalID: "1", title: "X")
+        let details = """
+        {"runtime":166,"genres":[],"credits":{"crew":[{"name":"Denis Villeneuve","job":"Director"},{"name":"Hans Zimmer","job":"Original Music Composer"}]}}
+        """
+        let full = try TMDBClient.parseDetails(Data(details.utf8), into: base)
+        #expect(full.creator == "Denis Villeneuve")
+        #expect(full.length == 166)
+    }
+}
+
+struct OpenLibraryParsingTests {
+    @Test func parsesSearch() throws {
+        let json = """
+        {"numFound":1,"docs":[{"key":"/works/OL1W","title":"El infinito en un junco","author_name":["Irene Vallejo"],
+          "first_publish_year":2019,"cover_i":12345,"number_of_pages_median":452,"subject":["Libros","Historia","Ensayo","Grecia"]}]}
+        """
+        let book = try #require(try OpenLibraryClient.parseSearch(Data(json.utf8)).first)
+        #expect(book.externalID == "/works/OL1W")
+        #expect(book.creator == "Irene Vallejo")
+        #expect(book.length == 452)
+        #expect(book.genres.count == 3)
+        #expect(book.coverURL?.absoluteString == "https://covers.openlibrary.org/b/id/12345-L.jpg")
+    }
+
+    @Test(arguments: [
+        #"{"description":"Un ensayo.\n----------\nFuente: x"}"#,
+        #"{"description":{"type":"/type/text","value":"Un ensayo."}}"#,
+    ])
+    func parsesWorkDescription(json: String) throws {
+        let base = SearchResult(kind: .book, source: OpenLibraryClient.source, externalID: "/works/OL1W", title: "X")
+        #expect(try OpenLibraryClient.parseWork(Data(json.utf8), into: base).synopsis == "Un ensayo.")
+    }
+}
+
+struct EntryTests {
+    @Test func finishingSetsDates() {
+        let book = Entry(kind: .book, title: "Libro")
+        book.setStatus(.inProgress, on: Date(timeIntervalSince1970: 0))
+        book.setStatus(.finished, on: Date(timeIntervalSince1970: 100))
+        #expect(book.startedAt == Date(timeIntervalSince1970: 0))
+        #expect(book.finishedAt == Date(timeIntervalSince1970: 100))
+    }
+
+    @Test func liveShowsOnlyHavePendingAndSeen() {
+        #expect(MediaKind.theater.statuses == [.pending, .finished])
+        #expect(WatchStatus.pending.title(for: .musical) == "Quiero ir")
+        #expect(WatchStatus.finished.title(for: .book) == "Leído")
+    }
+
+    @Test func searchIgnoresAccentsAndCase() {
+        let entry = Entry(kind: .book, title: "El infinito en un junco", creator: "Irene Vallejo")
+        #expect(LibraryService.matches(entry, query: "VALLEJO"))
+        #expect(LibraryService.matches(entry, query: "ínfinito"))
+        #expect(!LibraryService.matches(entry, query: "dune"))
+    }
+}
+
+struct StatsTests {
+    private func finished(_ kind: MediaKind, rating: Int?, year: Int, length: Int? = nil) -> Entry {
+        let entry = Entry(kind: kind, title: "x", length: length)
+        entry.rating = rating
+        entry.setStatus(.finished, on: Calendar.current.date(from: DateComponents(year: year, month: 3, day: 1))!)
+        return entry
+    }
+
+    @Test func countsOnlyTheChosenYear() {
+        let entries = [
+            finished(.movie, rating: 8, year: 2026, length: 120),
+            finished(.movie, rating: 6, year: 2026, length: 90),
+            finished(.book, rating: nil, year: 2025, length: 300),
+            Entry(kind: .series, title: "pendiente"),
+        ]
+        let stats = LibraryStats(entries, year: 2026)
+        #expect(stats.count(.movie) == 2)
+        #expect(stats.count(.book) == 0)
+        #expect(stats.averageRating() == 7)
+        #expect(stats.movieMinutes == 210)
+        #expect(stats.monthly().count == 12 * MediaKind.allCases.count)
+        #expect(LibraryStats(entries, year: nil).pagesRead == 300)
+        #expect(LibraryStats.years(entries) == [2026, 2025])
+    }
+}
+
+@MainActor
+struct BackupTests {
+    @Test func roundTripsWithoutDuplicates() throws {
+        let container = try ModelContainer(for: AppDatabase.schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let show = Entry(kind: .musical, title: "El Rey León", status: .finished)
+        show.venue = "Teatro Lope de Vega"
+        show.rating = 9
+        context.insert(show)
+        try context.save()
+
+        let data = try Backup(entries: [show]).encoded()
+        let backup = try Backup.decode(data)
+        #expect(try backup.restore(into: context) == 0)
+
+        let other = try ModelContainer(for: AppDatabase.schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        #expect(try backup.restore(into: other.mainContext) == 1)
+        let restored = try #require(try other.mainContext.fetch(FetchDescriptor<Entry>()).first)
+        #expect(restored.id == show.id)
+        #expect(restored.kind == .musical)
+        #expect(restored.venue == "Teatro Lope de Vega")
+        #expect(restored.rating == 9)
+    }
+}

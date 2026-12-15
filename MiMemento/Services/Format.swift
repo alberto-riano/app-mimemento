@@ -1,0 +1,25 @@
+import Foundation
+
+enum Format {
+    static let locale = Locale(identifier: "es_ES")
+
+    static func date(_ date: Date) -> String {
+        date.formatted(.dateTime.day().month(.abbreviated).year().locale(locale))
+    }
+
+    static func month(_ date: Date) -> String {
+        date.formatted(.dateTime.month(.abbreviated).locale(locale))
+    }
+
+    /// «7,5» con una cifra decimal como mucho.
+    static func score(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(0...1)).locale(locale))
+    }
+
+    /// «2 h 46 min»
+    static func duration(minutes: Int) -> String {
+        let hours = minutes / 60, rest = minutes % 60
+        if hours == 0 { return "\(rest) min" }
+        return rest == 0 ? "\(hours) h" : "\(hours) h \(rest) min"
+    }
+}
