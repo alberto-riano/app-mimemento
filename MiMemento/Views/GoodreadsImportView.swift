@@ -6,6 +6,9 @@ import UniformTypeIdentifiers
 struct GoodreadsImportView: View {
     @Environment(\.modelContext) private var context
     @State private var isChoosingFile = false
+    @State private var isShowingGoodreads = false
+    /// Lo que se ha bajado de Goodreads, a la espera de que se cierre su ventana.
+    @State private var downloaded: Data?
     @State private var file: GoodreadsImport?
     @State private var newCount = 0
     @State private var addedCount: Int?
@@ -31,34 +34,39 @@ struct GoodreadsImportView: View {
         .navigationTitle("Goodreads")
         .navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.commaSeparatedText, .plainText]) { read($0) }
+        .sheet(isPresented: $isShowingGoodreads) {
+            guard let data = downloaded else { return }
+            downloaded = nil
+            show { try GoodreadsImport(data) }
+        } content: {
+            GoodreadsExportSheet { downloaded = $0 }
+        }
         .alert(errorMessage ?? "", isPresented: Binding { errorMessage != nil } set: { if !$0 { errorMessage = nil } }) {}
     }
 
     @ViewBuilder private var instructions: some View {
         Section {
-            Text("1. En el Mac, entra en goodreads.com/review/import, pulsa «Export Library» y descarga el archivo.")
-            Text("2. Ábrelo con Edición de Texto, selecciónalo todo (⌘A) y cópialo (⌘C).")
-            Text("3. Con el iPhone al lado, pulsa Pegar aquí abajo.")
-        } header: {
-            Text("Copiar en el Mac y pegar aquí")
+            Button("Traer de Goodreads", systemImage: "arrow.down.circle") { isShowingGoodreads = true }
         } footer: {
-            Text("Lo que copias en el Mac se puede pegar en el iPhone si los dos usan la misma cuenta de Apple y tienen activados Handoff, el wifi y el Bluetooth.")
+            Text("Se abre la web de Goodreads aquí mismo. Inicia sesión, pulsa «Export Library» y luego el enlace al archivo. Antes de añadir nada verás un resumen.")
         }
         Section {
             HStack {
-                PasteButton(payloadType: String.self) { texts in
-                    let text = texts.joined(separator: "\n")
-                    Task { @MainActor in show { try GoodreadsImport(text: text) } }
+                PasteButton(supportedContentTypes: [.commaSeparatedText, .text]) { providers in
+                    Task { await paste(providers) }
                 }
                 Spacer()
             }
+        } header: {
+            Text("Otras formas")
         } footer: {
-            Text("Antes de añadir nada verás un resumen.")
+            Text("En el CSV, pulsa Compartir > Copiar y vuelve aquí a pegar. Si el botón sale en gris, es que no hay nada de eso copiado.")
         }
         Section {
+            Link("Abrir Goodreads fuera de la app", destination: GoodreadsPage.exportURL)
             Button("Elegir archivo CSV", systemImage: "doc.badge.plus") { isChoosingFile = true }
         } footer: {
-            Text("Si ya tienes el archivo en el iPhone.")
+            Text("Genera allí el CSV, guárdalo en Archivos y elígelo aquí. También vale si ya lo tienes en el iPhone.")
         }
     }
 
@@ -96,6 +104,24 @@ struct GoodreadsImportView: View {
             let accessing = url.startAccessingSecurityScopedResource()
             defer { if accessing { url.stopAccessingSecurityScopedResource() } }
             return try GoodreadsImport(Data(contentsOf: url))
+        }
+    }
+
+    /// Vale tanto el texto del CSV como el archivo copiado. Safari copia también la dirección de la página, así que se prueba cada cosa hasta dar con la exportación.
+    private func paste(_ providers: [NSItemProvider]) async {
+        for provider in providers {
+            for type in [UTType.commaSeparatedText, .utf8PlainText, .plainText] where provider.hasItemConformingToTypeIdentifier(type.identifier) {
+                guard let data = await Self.data(of: type, from: provider), let file = try? GoodreadsImport(data) else { continue }
+                show { file }
+                return
+            }
+        }
+        errorMessage = GoodreadsImport.ImportError.notGoodreads.localizedDescription
+    }
+
+    private static func data(of type: UTType, from provider: NSItemProvider) async -> Data? {
+        await withCheckedContinuation { continuation in
+            _ = provider.loadDataRepresentation(forTypeIdentifier: type.identifier) { data, _ in continuation.resume(returning: data) }
         }
     }
 

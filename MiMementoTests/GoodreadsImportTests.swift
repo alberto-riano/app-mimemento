@@ -66,6 +66,16 @@ struct GoodreadsImportTests {
         #expect(GoodreadsImport.date("27/12/23") == GoodreadsImport.date("2023/12/27"))
     }
 
+    @Test func recognizesTheExportedFile() throws {
+        func response(_ path: String, _ headers: [String: String]) throws -> URLResponse {
+            let url = try #require(URL(string: "https://www.goodreads.com" + path))
+            return try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: headers))
+        }
+        #expect(GoodreadsPage.isExport(try response("/review_porter/export/1/goodreads_export.csv", ["Content-Type": "text/csv"])))
+        #expect(GoodreadsPage.isExport(try response("/export", ["Content-Type": "text/plain", "Content-Disposition": "attachment; filename=x"])))
+        #expect(!GoodreadsPage.isExport(try response("/review/import", ["Content-Type": "text/html; charset=utf-8"])))
+    }
+
     @Test func rejectsOtherFiles() {
         #expect(throws: GoodreadsImport.ImportError.self) { try GoodreadsImport(Data("fecha,importe\n1,2".utf8)) }
         #expect(throws: GoodreadsImport.ImportError.self) { try GoodreadsImport(Data()) }
