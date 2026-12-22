@@ -28,6 +28,7 @@ Compila, firma y sube la app. La primera vez hay que crear la app en App Store C
 ## Cómo funciona
 
 - **Biblioteca**: todo junto o filtrado por tipo, en secciones En curso, Pendientes, Terminados y Abandonados. Se busca por título, autor, sala o género y se ordena por fecha, nota o título. Deslizando a la derecha se marca como visto o leído.
+- **Librería**: con el botón de los estantes, los libros se ven de canto, con el grosor según las páginas y el color de la portada. Al tocar uno sale del estante, gira y enseña la portada.
 - **Añadir**: con el botón + eliges el tipo, buscas en el catálogo y completas estado, nota y reseña antes de guardarla. Si no aparece, se puede añadir a mano.
 - **Ficha**: estado, nota, favorita, por dónde vas (página o temporada), fechas, reseña y la ficha editable.
 - **Estadísticas**: lo terminado por año, por mes y tipo, el reparto de notas y lo mejor puntuado.

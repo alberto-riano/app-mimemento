@@ -148,3 +148,42 @@ struct BackupTests {
         #expect(restored.rating == 9)
     }
 }
+
+struct BookshelfTests {
+    private func book(_ title: String = "Nada", pages: Int?) -> SpineBook {
+        SpineBook(id: UUID(), title: title, author: "", pages: pages, coverURL: nil, rating: nil)
+    }
+
+    @Test func thicknessGrowsWithPagesWithinLimits() {
+        #expect(book(pages: 10).thickness == 30)
+        #expect(book(pages: 300).thickness < book(pages: 700).thickness)
+        #expect(book(pages: 5000).thickness == 64)
+        #expect(book(pages: nil).thickness == book(pages: 0).thickness)
+    }
+
+    @Test func sameTitleAlwaysLooksTheSame() {
+        #expect(book("Rayuela", pages: 1).height == book("Rayuela", pages: 2).height)
+        #expect(book("Rayuela", pages: 1).fallbackColor == book("Rayuela", pages: 2).fallbackColor)
+    }
+
+    @Test func rowsKeepOrderAndFitWidth() {
+        let books = (0..<20).map { book("Libro \($0)", pages: $0 * 60) }
+        let rows = ShelfRow.rows(books, width: 340)
+        #expect(rows.flatMap(\.books) == books)
+        for row in rows {
+            let width = row.books.map(\.thickness).reduce(0, +) + ShelfRow.spacing * CGFloat(row.books.count - 1)
+            #expect(width <= 340)
+        }
+        #expect(ShelfRow.rows([], width: 340).isEmpty)
+        #expect(ShelfRow.rows(books, width: 0).count == books.count)
+    }
+
+    @Test func dominantColorPrefersVividOverWhite() throws {
+        let white = Array(repeating: [UInt8](arrayLiteral: 255, 255, 255, 255), count: 60).flatMap { $0 }
+        let red = Array(repeating: [UInt8](arrayLiteral: 200, 20, 20, 255), count: 40).flatMap { $0 }
+        let color = try #require(SpineColor.dominant(rgba: white + red))
+        #expect(color.red > 0.7 && color.green < 0.1)
+        #expect(!color.prefersDarkText)
+        #expect(SpineColor.dominant(rgba: []) == nil)
+    }
+}

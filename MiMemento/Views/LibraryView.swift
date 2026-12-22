@@ -4,13 +4,17 @@ import SwiftUI
 struct LibraryView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \Entry.addedAt, order: .reverse) private var entries: [Entry]
+    @AppStorage("showsBookshelf") private var showsBookshelf = false
     @State private var filter = LibraryFilter.all
     @State private var order = LibraryOrder.recent
     @State private var search = ""
     @State private var adding: MediaKind?
 
+    /// En los estantes solo hay libros.
+    private var activeFilter: LibraryFilter { showsBookshelf ? .books : filter }
+
     private var filtered: [Entry] {
-        entries.filter { filter.includes($0.kind) && LibraryService.matches($0, query: search) }
+        entries.filter { activeFilter.includes($0.kind) && LibraryService.matches($0, query: search) }
     }
 
     private var sections: [(status: WatchStatus, entries: [Entry])] {
@@ -23,33 +27,11 @@ struct LibraryView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                ForEach(sections, id: \.status) { section in
-                    Section {
-                        ForEach(section.entries) { entry in
-                            NavigationLink(value: entry) { EntryRow(entry: entry) }
-                                .swipeActions {
-                                    Button("Eliminar", systemImage: "trash", role: .destructive) {
-                                        context.delete(entry)
-                                        try? context.save()
-                                    }
-                                }
-                                .swipeActions(edge: .leading) {
-                                    if entry.status != .finished {
-                                        Button(WatchStatus.finished.title(for: entry.kind), systemImage: "checkmark") {
-                                            withAnimation { entry.setStatus(.finished) }
-                                        }
-                                        .tint(.green)
-                                    }
-                                }
-                        }
-                    } header: {
-                        HStack {
-                            Text(section.status.sectionTitle)
-                            Spacer()
-                            Text("\(section.entries.count)").monospacedDigit()
-                        }
-                    }
+            Group {
+                if showsBookshelf {
+                    BookshelfView(sections: sections)
+                } else {
+                    list
                 }
             }
             .overlay {
@@ -61,25 +43,32 @@ struct LibraryView: View {
                     )
                 } else if filtered.isEmpty {
                     if search.isEmpty {
-                        ContentUnavailableView(filter.title, systemImage: filter.symbol, description: Text("Todavía no hay nada aquí."))
+                        ContentUnavailableView(activeFilter.title, systemImage: activeFilter.symbol, description: Text("Todavía no hay nada aquí."))
                     } else {
                         ContentUnavailableView.search(text: search)
                     }
                 }
             }
             .safeAreaInset(edge: .top) {
-                Picker("Tipo", selection: $filter) {
-                    ForEach(LibraryFilter.allCases) { Text($0.shortTitle).tag($0) }
+                if !showsBookshelf {
+                    Picker("Tipo", selection: $filter) {
+                        ForEach(LibraryFilter.allCases) { Text($0.shortTitle).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal)
+                    .padding(.bottom, 6)
+                    .background(.bar)
                 }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-                .padding(.bottom, 6)
-                .background(.bar)
             }
-            .navigationTitle("MiMemento")
+            .navigationTitle(showsBookshelf ? "Mi librería" : "MiMemento")
             .navigationDestination(for: Entry.self) { EntryDetailView(entry: $0) }
             .searchable(text: $search, prompt: "Título, autor o sala")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(showsBookshelf ? "Ver lista" : "Ver estantes", systemImage: showsBookshelf ? "list.bullet" : "books.vertical") {
+                        withAnimation { showsBookshelf.toggle() }
+                    }
+                }
                 ToolbarItem(placement: .topBarLeading) {
                     Menu("Ordenar", systemImage: "arrow.up.arrow.down") {
                         Picker("Ordenar", selection: $order) {
@@ -96,6 +85,38 @@ struct LibraryView: View {
                 }
             }
             .sheet(item: $adding) { AddEntryView(kind: $0) }
+        }
+    }
+
+    private var list: some View {
+        List {
+            ForEach(sections, id: \.status) { section in
+                Section {
+                    ForEach(section.entries) { entry in
+                        NavigationLink(value: entry) { EntryRow(entry: entry) }
+                            .swipeActions {
+                                Button("Eliminar", systemImage: "trash", role: .destructive) {
+                                    context.delete(entry)
+                                    try? context.save()
+                                }
+                            }
+                            .swipeActions(edge: .leading) {
+                                if entry.status != .finished {
+                                    Button(WatchStatus.finished.title(for: entry.kind), systemImage: "checkmark") {
+                                        withAnimation { entry.setStatus(.finished) }
+                                    }
+                                    .tint(.green)
+                                }
+                            }
+                    }
+                } header: {
+                    HStack {
+                        Text(section.status.sectionTitle)
+                        Spacer()
+                        Text("\(section.entries.count)").monospacedDigit()
+                    }
+                }
+            }
         }
     }
 }

@@ -10,7 +10,17 @@ enum Theme {
         case .theater: (0xF47230, 0xE76624)
         case .musical: (0xEE7FAC, 0xE24D8B)
         }
-        return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: pair.1) : UIColor(hex: pair.0) })
+        return adaptive(pair.0, pair.1)
+    }
+
+    // Madera de la librería: roble claro de día y nogal de noche.
+    static let shelfBack = adaptive(0xE8D2B0, 0x2B1D14)
+    static let shelfTop = adaptive(0xC08F58, 0x6B4529)
+    static let shelfEdge = adaptive(0x94643A, 0x452A18)
+    static let shelfText = adaptive(0x4A2E17, 0xEBD9BF)
+
+    private static func adaptive(_ light: UInt32, _ dark: UInt32) -> Color {
+        Color(uiColor: UIColor { UIColor(hex: $0.userInterfaceStyle == .dark ? dark : light) })
     }
 
     /// Color de una nota: rojo para las bajas, ámbar para las medias, verde para las altas.

@@ -33,4 +33,16 @@ extension Entry {
         show.rating = 9
         return [dune, severance, book, show]
     }
+
+    /// Libros de varios grosores, para ver la librería.
+    static var sampleBooks: [Entry] {
+        [
+            ("Don Quijote de la Mancha", "Miguel de Cervantes", 1032), ("La casa de Bernarda Alba", "Federico García Lorca", 128),
+            ("Cien años de soledad", "Gabriel García Márquez", 471), ("Nada", "Carmen Laforet", 304),
+            ("La sombra del viento", "Carlos Ruiz Zafón", 576), ("Patria", "Fernando Aramburu", 648),
+            ("El infinito en un junco", "Irene Vallejo", 452), ("Rayuela", "Julio Cortázar", 736),
+            ("Pedro Páramo", "Juan Rulfo", 132), ("Los detectives salvajes", "Roberto Bolaño", 609),
+            ("La tregua", "Mario Benedetti", 206), ("Fortunata y Jacinta", "Benito Pérez Galdós", 1120),
+        ].map { Entry(kind: .book, title: $0.0, status: .finished, creator: $0.1, length: $0.2) }
+    }
 }
