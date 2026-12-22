@@ -18,13 +18,13 @@ struct SpineFace: View {
         HStack(spacing: 8 * scale) {
             Text(book.title)
                 .font(.system(size: 13 * scale, weight: .semibold, design: .serif))
-                .lineLimit(book.thickness >= 44 ? 2 : 1)
-                .minimumScaleFactor(0.65)
+                .lineLimit(2)
+                .minimumScaleFactor(0.6)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if !book.author.isEmpty {
                 Text(book.author)
                     .font(.system(size: 9 * scale, weight: .medium))
-                    .lineLimit(book.thickness >= 38 ? 2 : 1)
+                    .lineLimit(2)
                     .minimumScaleFactor(0.8)
                     .multilineTextAlignment(.trailing)
                     .opacity(0.85)
@@ -33,6 +33,7 @@ struct SpineFace: View {
         }
         .foregroundStyle(color.textColor)
         .padding(.horizontal, 15 * scale)
+        .padding(.vertical, 3 * scale)
         .frame(width: height, height: width)
         .rotationEffect(.degrees(-90))
         .frame(width: width, height: height)
@@ -123,5 +124,28 @@ struct TurningBook: View, Animatable {
                 .rotation3DEffect(.degrees(90 * (1 - max(turn, 0.01))), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.4)
                 .opacity(turn > 0.01 ? 1 : 0)
         }
+    }
+}
+
+/// Coloca el libro por la arista. Va animado paso a paso, como el giro: con `scaleEffect` y `position` sueltos,
+/// si se pierden fotogramas el libro crece antes de empezar a girar.
+struct HingePlacement: ViewModifier, Animatable {
+    var hinge: CGPoint
+    var scale: CGFloat
+    let spineWidth: CGFloat
+    let coverWidth: CGFloat
+
+    var animatableData: AnimatablePair<CGPoint.AnimatableData, CGFloat> {
+        get { AnimatablePair(hinge.animatableData, scale) }
+        set {
+            hinge.animatableData = newValue.first
+            scale = newValue.second
+        }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(scale, anchor: UnitPoint(x: spineWidth / (spineWidth + coverWidth), y: 0.5))
+            .position(x: hinge.x + (coverWidth - spineWidth) / 2, y: hinge.y)
     }
 }

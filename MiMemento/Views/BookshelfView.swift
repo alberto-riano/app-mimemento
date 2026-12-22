@@ -32,7 +32,7 @@ struct BookshelfView: View {
 
                 if let entry = selected {
                     let book = SpineBook(entry)
-                    OpenBookView(book: book, entry: entry, color: palette.color(for: book), origin: frames.byID[book.id]) {
+                    OpenBookView(book: book, entry: entry, color: palette.color(for: book), origin: frames.byID[book.id], palette: palette) {
                         selectedID = nil
                     }
                     .id(book.id)
@@ -115,6 +115,7 @@ private struct OpenBookView: View {
     let color: SpineColor
     /// Hueco del libro en el estante.
     let origin: CGRect?
+    let palette: CoverPalette
     let onClose: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -148,8 +149,7 @@ private struct OpenBookView: View {
 
                 TurningBook(book: book, color: color, image: image, scale: scale, coverSize: coverSize, turn: isOpen || reduceMotion ? 1 : 0)
                     .shadow(color: .black.opacity(stage == .shelved ? 0 : 0.45), radius: 14, y: 10)
-                    .scaleEffect(place.scale, anchor: UnitPoint(x: spineWidth / (spineWidth + coverSize.width), y: 0.5))
-                    .position(x: place.hinge.x + (coverSize.width - spineWidth) / 2, y: place.hinge.y)
+                    .modifier(HingePlacement(hinge: place.hinge, scale: place.scale, spineWidth: spineWidth, coverWidth: coverSize.width))
                     .opacity(reduceMotion && !isOpen ? 0 : 1)
                     .onTapGesture(perform: close)
                     .accessibilityHidden(true)
@@ -166,7 +166,7 @@ private struct OpenBookView: View {
         .accessibilityAction(.escape, close)
         .onAppear(perform: open)
         .task(id: book.coverURL) {
-            guard let url = book.coverURL, let (data, _) = try? await URLSession.shared.data(from: url) else { return }
+            guard let url = book.coverURL, let data = await palette.cover(url) else { return }
             image = await UIImage(data: data)?.byPreparingForDisplay()
         }
     }
