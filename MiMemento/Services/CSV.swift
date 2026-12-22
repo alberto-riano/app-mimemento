@@ -1,9 +1,9 @@
 import Foundation
 
 enum CSV {
-    /// Filas de un CSV separado por comas. Admite comas, comillas dobladas y saltos de línea dentro de un campo entre comillas.
+    /// Filas de un CSV, o de una tabla copiada de Numbers o Excel, que separan con tabuladores o punto y coma. Admite separadores, comillas dobladas y saltos de línea dentro de un campo entre comillas.
     static func rows(_ text: String) -> [[String]] {
-        let quote = UInt8(ascii: "\""), comma = UInt8(ascii: ","), newline = UInt8(ascii: "\n"), carriage = UInt8(ascii: "\r")
+        let quote = UInt8(ascii: "\""), separator = Self.separator(of: text), newline = UInt8(ascii: "\n"), carriage = UInt8(ascii: "\r")
         // Por bytes y no por caracteres: para Swift «\r\n» es un solo carácter.
         let bytes = Array(text.utf8)
         var rows: [[String]] = []
@@ -36,7 +36,7 @@ enum CSV {
             } else if byte == quote, field.isEmpty {
                 // Solo abre comillas al principio del campo: el ISBN puede venir como ="978…" sin más comillas.
                 isQuoted = true
-            } else if byte == comma {
+            } else if byte == separator {
                 endField()
             } else if byte == newline {
                 endRow()
@@ -47,5 +47,13 @@ enum CSV {
         }
         if !field.isEmpty || !row.isEmpty { endRow() }
         return rows
+    }
+
+    /// El separador que más se repite en la cabecera.
+    private static func separator(of text: String) -> UInt8 {
+        let header = text.utf8.prefix { $0 != UInt8(ascii: "\n") && $0 != UInt8(ascii: "\r") }
+        let candidates = [UInt8(ascii: ","), UInt8(ascii: "\t"), UInt8(ascii: ";")]
+        let counts = candidates.map { candidate in (candidate, header.filter { $0 == candidate }.count) }
+        return counts.max { $0.1 < $1.1 }?.0 ?? candidates[0]
     }
 }

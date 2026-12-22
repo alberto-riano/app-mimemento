@@ -39,12 +39,17 @@ struct GoodreadsImport {
         case notGoodreads
 
         var errorDescription: String? {
-            "Este archivo no parece la exportación de Goodreads. Tiene que ser el CSV que se descarga desde su web, sin modificar."
+            "Esto no parece la exportación de Goodreads. Copia todo el contenido del CSV que se descarga de su web, incluida la primera línea, la de los nombres de las columnas."
         }
     }
 
     init(_ data: Data) throws {
-        var text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1252) ?? ""
+        try self.init(text: String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1252) ?? "")
+    }
+
+    init(text: String) throws {
+        // Al copiar puede colarse una línea vacía delante.
+        var text = text.trimmingCharacters(in: .newlines)
         if text.hasPrefix("\u{FEFF}") { text.removeFirst() }
         let rows = CSV.rows(text)
         // Las columnas se buscan por nombre porque Goodreads ha ido quitando algunas.
@@ -139,10 +144,17 @@ struct GoodreadsImport {
         return isbn.count == 13 || isbn.count == 10 ? isbn : nil
     }
 
+    /// Goodreads escribe 2023/12/27, pero Numbers y Excel lo cambian a 27/12/2023 (o al revés, si están en inglés).
     /// A mediodía, para que un cambio de zona horaria no mueva el día.
     static func date(_ text: String) -> Date? {
-        let parts = text.split { $0 == "/" || $0 == "-" }.compactMap { Int($0) }
-        guard parts.count == 3, parts[0] > 1000, (1...12).contains(parts[1]), (1...31).contains(parts[2]) else { return nil }
+        var parts = text.split { $0 == "/" || $0 == "-" }.compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        if parts[0] < 1000 {
+            parts.reverse()
+            if parts[0] < 100 { parts[0] += 2000 }
+            if parts[1] > 12 { parts.swapAt(1, 2) }
+        }
+        guard parts[0] > 1000, (1...12).contains(parts[1]), (1...31).contains(parts[2]) else { return nil }
         return Calendar(identifier: .gregorian).date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
     }
 

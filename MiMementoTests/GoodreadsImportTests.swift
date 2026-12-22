@@ -48,6 +48,24 @@ struct GoodreadsImportTests {
         #expect(book.makeEntry().finishedAt == nil)
     }
 
+    /// Al copiar la tabla de Numbers o Excel llegan tabuladores, el ISBN ya sin ="…" y las fechas en el formato del Mac.
+    @Test func readsATableCopiedFromASpreadsheet() throws {
+        let table = "\nTitle\tAuthor\tISBN13\tMy Rating\tDate Read\tExclusive Shelf\tMy Review\n"
+            + "Nada\tCarmen Laforet\t9788423342792\t4\t27/12/2023\tread\t\"Corta, pero\nintensa.\"\n"
+            + "Tomorrow, and Tomorrow\tGabrielle Zevin\t9,78E+12\t0\t\tto-read\t"
+        let books = try GoodreadsImport(text: table).books
+        try #require(books.count == 2)
+        #expect(books[0].isbn == "9788423342792")
+        #expect(books[0].rating == 8)
+        #expect(books[0].review == "Corta, pero\nintensa.")
+        #expect(books[0].finishedAt == GoodreadsImport.date("2023/12/27"))
+        #expect(books[1].title == "Tomorrow, and Tomorrow")
+        #expect(books[1].isbn == nil)
+        #expect(books[1].status == .pending)
+        #expect(GoodreadsImport.date("12/27/2023") == GoodreadsImport.date("2023/12/27"))
+        #expect(GoodreadsImport.date("27/12/23") == GoodreadsImport.date("2023/12/27"))
+    }
+
     @Test func rejectsOtherFiles() {
         #expect(throws: GoodreadsImport.ImportError.self) { try GoodreadsImport(Data("fecha,importe\n1,2".utf8)) }
         #expect(throws: GoodreadsImport.ImportError.self) { try GoodreadsImport(Data()) }

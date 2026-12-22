@@ -36,17 +36,29 @@ struct GoodreadsImportView: View {
 
     @ViewBuilder private var instructions: some View {
         Section {
-            Text("1. Abre la página de exportación e inicia sesión. En el iPhone puede que tengas que pedir la versión de escritorio.")
-            Text("2. Pulsa «Export Library» y espera a que aparezca el enlace al archivo.")
-            Text("3. Descárgalo y elígelo aquí.")
-            Link("Abrir la exportación de Goodreads", destination: URL(string: "https://www.goodreads.com/review/import")!)
+            Text("1. En el Mac, entra en goodreads.com/review/import, pulsa «Export Library» y descarga el archivo.")
+            Text("2. Ábrelo con Edición de Texto, selecciónalo todo (⌘A) y cópialo (⌘C).")
+            Text("3. Con el iPhone al lado, pulsa Pegar aquí abajo.")
         } header: {
-            Text("Cómo conseguir el archivo")
+            Text("Copiar en el Mac y pegar aquí")
+        } footer: {
+            Text("Lo que copias en el Mac se puede pegar en el iPhone si los dos usan la misma cuenta de Apple y tienen activados Handoff, el wifi y el Bluetooth.")
+        }
+        Section {
+            HStack {
+                PasteButton(payloadType: String.self) { texts in
+                    let text = texts.joined(separator: "\n")
+                    Task { @MainActor in show { try GoodreadsImport(text: text) } }
+                }
+                Spacer()
+            }
+        } footer: {
+            Text("Antes de añadir nada verás un resumen.")
         }
         Section {
             Button("Elegir archivo CSV", systemImage: "doc.badge.plus") { isChoosingFile = true }
         } footer: {
-            Text("Antes de añadir nada verás un resumen.")
+            Text("Si ya tienes el archivo en el iPhone.")
         }
     }
 
@@ -59,14 +71,14 @@ struct GoodreadsImportView: View {
             }
             LabeledContent("Ya están en tu biblioteca", value: "\(file.books.count - newCount)")
         } header: {
-            Text(file.books.count == 1 ? "1 libro en el archivo" : "\(file.books.count) libros en el archivo")
+            Text(file.books.count == 1 ? "1 libro encontrado" : "\(file.books.count) libros encontrados")
         } footer: {
             Text("Se importan el estado, la nota (las estrellas por dos), la reseña, las páginas y las fechas. Los libros que ya tienes no se tocan.")
         }
         Section {
             Button(addTitle, systemImage: "square.and.arrow.down") { add(file) }
                 .disabled(newCount == 0)
-            Button("Elegir otro archivo", systemImage: "doc") { isChoosingFile = true }
+            Button("Volver a empezar", systemImage: "arrow.counterclockwise") { self.file = nil }
         }
     }
 
@@ -79,11 +91,18 @@ struct GoodreadsImportView: View {
     }
 
     private func read(_ result: Result<URL, Error>) {
-        do {
+        show {
             let url = try result.get()
             let accessing = url.startAccessingSecurityScopedResource()
             defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-            let file = try GoodreadsImport(Data(contentsOf: url))
+            return try GoodreadsImport(Data(contentsOf: url))
+        }
+    }
+
+    /// Lee la exportación y enseña el resumen, o el error si no se entiende.
+    private func show(_ load: () throws -> GoodreadsImport) {
+        do {
+            let file = try load()
             newCount = try file.newBooks(in: context).count
             self.file = file
         } catch {
