@@ -15,6 +15,40 @@ struct OpenLibraryClient {
         return try Self.parseSearch(try await Catalog.get(Self.request(components.url!)))
     }
 
+    /// Ediciones por ISBN, en una sola petición. Las que Open Library no conoce no aparecen.
+    func editions(isbns: [String]) async throws -> [String: Edition] {
+        var components = URLComponents(string: "https://openlibrary.org/api/books")!
+        components.queryItems = [
+            URLQueryItem(name: "bibkeys", value: isbns.map { "ISBN:\($0)" }.joined(separator: ",")),
+            URLQueryItem(name: "format", value: "json"),
+            URLQueryItem(name: "jscmd", value: "details"),
+        ]
+        return try Self.parseEditions(try await Catalog.get(Self.request(components.url!)))
+    }
+
+    /// El primer resultado con portada que tenga ese título. Open Library también devuelve otros tomos, adaptaciones y libros sobre la obra.
+    func findBook(title: String, author: String) async throws -> SearchResult? {
+        var components = URLComponents(string: "https://openlibrary.org/search.json")!
+        var items = [
+            URLQueryItem(name: "title", value: title),
+            URLQueryItem(name: "fields", value: "key,title,author_name,first_publish_year,cover_i,number_of_pages_median"),
+            URLQueryItem(name: "lang", value: "es"),
+            URLQueryItem(name: "limit", value: "5"),
+        ]
+        if !author.isEmpty { items.append(URLQueryItem(name: "author", value: author)) }
+        components.queryItems = items
+        return try Self.parseSearch(try await Catalog.get(Self.request(components.url!)))
+            .first { $0.coverURL != nil && Self.isSameTitle($0.title, title) }
+    }
+
+    /// Compara los títulos sin mayúsculas, tildes, signos ni subtítulo: «Sapiens: De animales a dioses» vale para «Sapiens».
+    static func isSameTitle(_ first: String, _ second: String) -> Bool {
+        func key(_ title: String) -> String {
+            LibraryService.normalize(title.split(separator: ":").first.map(String.init) ?? title).filter { $0.isLetter || $0.isNumber }
+        }
+        return key(first) == key(second)
+    }
+
     /// Añade la sinopsis, que solo está en la ficha de la obra.
     func details(_ result: SearchResult) async throws -> SearchResult {
         let url = URL(string: "https://openlibrary.org\(result.externalID).json")!
@@ -34,6 +68,46 @@ struct OpenLibraryClient {
     }
 
     // MARK: Respuestas
+
+    struct Edition: Equatable {
+        var coverURL: URL?
+        var pages: Int?
+        var workID: String?
+    }
+
+    private struct EditionItem: Decodable {
+        let details: Details?
+
+        struct Details: Decodable {
+            let covers: [Int?]?
+            let number_of_pages: Int?
+            let works: [WorkKey]?
+        }
+
+        struct WorkKey: Decodable { let key: String }
+
+        private enum CodingKeys: String, CodingKey { case details }
+
+        /// Los datos los escriben voluntarios: una ficha mal formada no debe estropear el resto.
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            details = try? container.decode(Details.self, forKey: .details)
+        }
+    }
+
+    static func parseEditions(_ data: Data) throws -> [String: Edition] {
+        let items = try JSONDecoder().decode([String: EditionItem].self, from: data)
+        var editions: [String: Edition] = [:]
+        for (key, item) in items {
+            guard let details = item.details else { continue }
+            // Open Library usa -1 cuando se ha quitado la portada.
+            let cover = details.covers?.compactMap { $0 }.first { $0 > 0 }
+            editions[key.replacingOccurrences(of: "ISBN:", with: "")] = Edition(
+                coverURL: coverURL(cover), pages: details.number_of_pages, workID: details.works?.first?.key
+            )
+        }
+        return editions
+    }
 
     private struct SearchPage: Decodable { let docs: [Doc] }
 

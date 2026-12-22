@@ -20,6 +20,8 @@ struct Backup: Codable {
         var coverURL: URL?
         var externalSource: String?
         var externalID: String?
+        var isbn: String?
+        var goodreadsID: String?
         var length: Int?
         var seasons: Int?
         var rating: Int?
@@ -39,7 +41,7 @@ struct Backup: Codable {
                 id: entry.id, kind: entry.kindRaw, status: entry.statusRaw, title: entry.title,
                 originalTitle: entry.originalTitle, year: entry.year, creator: entry.creator, genres: entry.genres,
                 synopsis: entry.synopsis, coverURL: entry.coverURL, externalSource: entry.externalSource,
-                externalID: entry.externalID, length: entry.length, seasons: entry.seasons, rating: entry.rating,
+                externalID: entry.externalID, isbn: entry.isbn, goodreadsID: entry.goodreadsID, length: entry.length, seasons: entry.seasons, rating: entry.rating,
                 review: entry.review, isFavorite: entry.isFavorite, addedAt: entry.addedAt, startedAt: entry.startedAt,
                 finishedAt: entry.finishedAt, progress: entry.progress, venue: entry.venue, city: entry.city
             )
@@ -76,6 +78,8 @@ struct Backup: Codable {
             entry.id = item.id
             entry.kindRaw = item.kind
             entry.statusRaw = item.status
+            entry.isbn = item.isbn
+            entry.goodreadsID = item.goodreadsID
             entry.rating = item.rating
             entry.review = item.review
             entry.isFavorite = item.isFavorite

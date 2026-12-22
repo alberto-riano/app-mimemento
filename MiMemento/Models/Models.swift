@@ -116,6 +116,10 @@ final class Entry {
     /// Origen de la ficha («tmdb» u «openlibrary») e identificador allí. Evita añadir dos veces la misma obra.
     var externalSource: String?
     var externalID: String?
+    /// Para buscar la portada de la edición exacta de un libro.
+    var isbn: String?
+    /// Identificador en Goodreads de los libros importados. Evita duplicarlos al repetir la importación.
+    var goodreadsID: String?
     /// Minutos (películas y directo) o páginas (libros).
     var length: Int?
     var seasons: Int?
@@ -162,6 +166,8 @@ final class Entry {
         self.coverURL = coverURL
         self.externalSource = externalSource
         self.externalID = externalID
+        self.isbn = nil
+        self.goodreadsID = nil
         self.length = length
         self.seasons = seasons
         self.rating = nil

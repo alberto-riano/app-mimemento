@@ -35,6 +35,18 @@ struct SettingsView: View {
                     Text("Tu biblioteca solo se guarda en este iPhone. Guarda una copia en Archivos de vez en cuando. Al importar se añaden las obras que falten, sin duplicar.")
                 }
 
+                Section {
+                    NavigationLink { GoodreadsImportView() } label: {
+                        Label("Importar de Goodreads", systemImage: "books.vertical")
+                    }
+                } header: {
+                    Text("Goodreads")
+                } footer: {
+                    Text("Trae tus libros con su nota, reseña y fechas.")
+                }
+
+                CoverFinderSection()
+
                 Section("Acerca de") {
                     LabeledContent("Versión", value: version)
                     LabeledContent("Obras en la biblioteca", value: "\(entries.count)")

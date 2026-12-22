@@ -32,6 +32,7 @@ Compila, firma y sube la app. La primera vez hay que crear la app en App Store C
 - **Añadir**: con el botón + eliges el tipo, buscas en el catálogo y completas estado, nota y reseña antes de guardarla. Si no aparece, se puede añadir a mano.
 - **Ficha**: estado, nota, favorita, por dónde vas (página o temporada), fechas, reseña y la ficha editable.
 - **Estadísticas**: lo terminado por año, por mes y tipo, el reparto de notas y lo mejor puntuado.
+- **Importar de Goodreads**: en Ajustes, con el CSV de <https://www.goodreads.com/review/import>. Trae estado, nota (las estrellas por dos), reseña, páginas y fechas, y busca las portadas en Open Library por ISBN o por título y autor. Repetirla no duplica libros.
 - **Copia de seguridad**: en Ajustes se exporta toda la biblioteca a un JSON y se importa sin duplicar.
 - Al pasar a «Viendo» o «Leyendo» se apunta la fecha de inicio, y al pasar a «Visto» o «Leído» la de fin. Se pueden cambiar.
 
