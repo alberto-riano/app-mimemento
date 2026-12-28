@@ -41,13 +41,14 @@ struct WatchOptions: Equatable, Sendable {
         return WatchOptions(included: included, paid: paid, link: options.link.flatMap(URL.init(string:)))
     }
 
-    /// Junta las listas sin repetir plataformas ni sus variantes con anuncios («Netflix Standard with Ads»).
+    /// Junta las listas sin repetir plataformas ni sus variantes («Netflix Standard with Ads», «HBO Max Amazon Channel»).
     private static func unique(_ lists: [[Response.Item]?]) -> [Provider] {
         var result: [Provider] = []
         for item in lists.compactMap({ $0 }).joined() {
-            let isVariant = item.provider_name.hasSuffix("with Ads") && result.contains { item.provider_name.hasPrefix($0.name) }
+            let name = item.provider_name.trimmingCharacters(in: .whitespaces)
+            let isVariant = result.contains { name.hasPrefix($0.name + " ") }
             guard !isVariant, !result.contains(where: { $0.id == item.provider_id }) else { continue }
-            result.append(Provider(id: item.provider_id, name: item.provider_name, logoURL: TMDBClient.imageURL(item.logo_path, size: "w92")))
+            result.append(Provider(id: item.provider_id, name: name, logoURL: TMDBClient.imageURL(item.logo_path, size: "w92")))
         }
         return result
     }

@@ -20,7 +20,7 @@ struct DateFilterBar: View {
                 }
                 if let year = filter.year {
                     row {
-                        ForEach(DateFilter.months(entries, year: year), id: \.month) { item in
+                        ForEach(months(of: year), id: \.month) { item in
                             let month = DateFilter.month(year: year, month: item.month)
                             chip("\(Format.monthName(item.month)) \(item.count)", month, isOn: filter == month, off: .year(year))
                                 .accessibilityLabel("\(Format.monthName(item.month)), \(item.count)")
@@ -31,6 +31,13 @@ struct DateFilterBar: View {
             }
             .sensoryFeedback(.selection, trigger: filter)
         }
+    }
+
+    /// El mes elegido también sigue a la vista, con un 0, si al cambiar de tipo se queda sin nada.
+    private func months(of year: Int) -> [(month: Int, count: Int)] {
+        let months = DateFilter.months(entries, year: year)
+        guard case .month(_, let selected) = filter, !months.contains(where: { $0.month == selected }) else { return months }
+        return (months + [(selected, 0)]).sorted { $0.month < $1.month }
     }
 
     private func row(@ViewBuilder content: () -> some View) -> some View {
@@ -50,7 +57,7 @@ struct DateFilterBar: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                .background(isOn ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.regularMaterial), in: .capsule)
+                .background(isOn ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color(.secondarySystemGroupedBackground)), in: .capsule)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])

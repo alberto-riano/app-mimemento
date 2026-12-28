@@ -302,12 +302,13 @@ struct WatchOptionsTests {
         let json = """
         {"id":1,"results":{"US":{"flatrate":[{"provider_id":9,"provider_name":"Hulu","logo_path":"/h.jpg"}]},
           "ES":{"link":"https://www.themoviedb.org/movie/1/watch?locale=ES",
-            "flatrate":[{"provider_id":8,"provider_name":"Netflix","logo_path":"/n.jpg"},{"provider_id":1796,"provider_name":"Netflix Standard with Ads","logo_path":"/a.jpg"}],
+            "flatrate":[{"provider_id":8,"provider_name":"Netflix","logo_path":"/n.jpg"},{"provider_id":1796,"provider_name":"Netflix Standard with Ads","logo_path":"/a.jpg"},
+                        {"provider_id":1899,"provider_name":"HBO Max","logo_path":"/m.jpg"},{"provider_id":2472,"provider_name":"HBO Max Amazon Channel","logo_path":"/c.jpg"}],
             "ads":[{"provider_id":8,"provider_name":"Netflix","logo_path":"/n.jpg"}],
             "rent":[{"provider_id":2,"provider_name":"Apple TV","logo_path":null}],"buy":[{"provider_id":2,"provider_name":"Apple TV","logo_path":null}]}}}
         """
         let options = try #require(try WatchOptions.parse(Data(json.utf8)))
-        #expect(options.included.map(\.name) == ["Netflix"])
+        #expect(options.included.map(\.name) == ["Netflix", "HBO Max"])
         #expect(options.included.first?.logoURL?.absoluteString == "https://image.tmdb.org/t/p/w92/n.jpg")
         #expect(options.paid.map(\.name) == ["Apple TV"])
     }
