@@ -7,6 +7,11 @@ enum Format {
         date.formatted(.dateTime.day().month(.abbreviated).year().locale(locale))
     }
 
+    /// «12 ene»
+    static func dayMonth(_ date: Date) -> String {
+        date.formatted(.dateTime.day().month(.abbreviated).locale(locale))
+    }
+
     static func month(_ date: Date) -> String {
         date.formatted(.dateTime.month(.abbreviated).locale(locale))
     }

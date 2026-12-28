@@ -9,7 +9,7 @@ struct EntryDetailView: View {
 
     var body: some View {
         Form {
-            EntryForm(entry: entry)
+            EntryForm(entry: entry, showsTimeline: true)
             Section {
                 Button("Eliminar de la biblioteca", role: .destructive) { confirmsDelete = true }
             }

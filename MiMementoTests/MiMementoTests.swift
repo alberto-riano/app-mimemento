@@ -187,3 +187,57 @@ struct BookshelfTests {
         #expect(SpineColor.dominant(rgba: []) == nil)
     }
 }
+
+struct ReadingPeriodTests {
+    private let calendar = Calendar.current
+
+    private func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
+        calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
+    }
+
+    @Test func countsFirstAndLastDay() throws {
+        let period = try #require(ReadingPeriod(start: date(2024, 1, 12), end: date(2024, 3, 3), status: .finished))
+        #expect(period.days() == 52)
+        #expect(period.summary() == "\(Format.dayMonth(date(2024, 1, 12))) – \(Format.date(date(2024, 3, 3)))")
+    }
+
+    @Test func worksWithOnlyTheEnd() throws {
+        let period = try #require(ReadingPeriod(start: nil, end: date(2024, 3, 3), status: .finished))
+        #expect(period.days() == nil)
+        #expect(period.summary().hasPrefix("Leído el"))
+        #expect(period.summary(for: .movie).hasPrefix("Visto el"))
+        #expect(period.yearSpans().count == 1)
+    }
+
+    @Test func ignoresStartAfterEnd() throws {
+        let period = try #require(ReadingPeriod(start: date(2024, 5, 1), end: date(2024, 3, 3), status: .finished))
+        #expect(period.start == nil)
+    }
+
+    @Test func ongoingRunsUntilToday() throws {
+        let period = try #require(ReadingPeriod(start: date(2024, 3, 1), end: nil, status: .inProgress))
+        #expect(period.days(now: date(2024, 3, 10)) == 10)
+        #expect(ReadingPeriod(start: date(2024, 3, 1), end: nil, status: .pending) == nil)
+        #expect(ReadingPeriod(start: nil, end: nil, status: .finished) == nil)
+    }
+
+    @Test func splitsAcrossYears() throws {
+        let period = try #require(ReadingPeriod(start: date(2023, 12, 1), end: date(2024, 1, 31), status: .finished))
+        let spans = period.yearSpans()
+        #expect(spans.map(\.year) == [2023, 2024])
+        #expect(spans[0].from > 0.9 && spans[0].to == 1)
+        #expect(spans[1].from == 0 && spans[1].to < 0.1)
+    }
+}
+
+struct SpineSwipeTests {
+    @Test func liftFadesAwayFromTheFinger() {
+        let finger = CGPoint(x: 100, y: 50)
+        let under = SpineSwipe.lift(frame: CGRect(x: 90, y: 0, width: 40, height: 150), finger: finger)
+        let next = SpineSwipe.lift(frame: CGRect(x: 131, y: 0, width: 40, height: 150), finger: finger)
+        #expect(under == SpineSwipe.maxLift)
+        #expect(next > 0 && next < under)
+        #expect(SpineSwipe.lift(frame: CGRect(x: 300, y: 0, width: 40, height: 150), finger: finger) == 0)
+        #expect(SpineSwipe.lift(frame: CGRect(x: 90, y: 200, width: 40, height: 150), finger: finger) == 0)
+    }
+}

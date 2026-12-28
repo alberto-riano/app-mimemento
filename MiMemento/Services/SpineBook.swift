@@ -9,6 +9,7 @@ struct SpineBook: Identifiable, Equatable {
     let pages: Int?
     let coverURL: URL?
     let rating: Int?
+    var period: ReadingPeriod?
 
     /// Grosor del lomo según las páginas. Sin páginas, uno intermedio.
     var thickness: CGFloat {
@@ -32,7 +33,7 @@ extension SpineBook {
     init(_ entry: Entry) {
         self.init(
             id: entry.id, title: entry.title, author: entry.creator, pages: entry.length,
-            coverURL: entry.coverURL, rating: entry.rating
+            coverURL: entry.coverURL, rating: entry.rating, period: entry.readingPeriod
         )
     }
 }

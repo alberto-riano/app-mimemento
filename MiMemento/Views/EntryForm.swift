@@ -3,11 +3,17 @@ import SwiftUI
 /// Secciones del formulario de una obra, compartidas por la ficha y por «Añadir».
 struct EntryForm: View {
     @Bindable var entry: Entry
+    /// Enseña de cuándo a cuándo. En «Añadir» basta con las fechas del formulario.
+    var showsTimeline = false
 
     var body: some View {
         Section {
             EntryHeader(entry: entry)
             if entry.kind == .book { CoverPickerButton(entry: entry) }
+        }
+
+        if showsTimeline, ReadingTimeline.applies(to: entry) {
+            Section(ReadingTimeline.title(for: entry.kind)) { ReadingTimeline(entry: entry) }
         }
 
         Section("Tu valoración") {

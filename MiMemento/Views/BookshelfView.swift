@@ -1,10 +1,12 @@
 import SwiftUI
 
 /// Los libros de canto en sus estantes. Al tocar uno sale del estante, gira y enseña la portada.
+/// Al pasar el dedo de lado por los lomos, van asomando.
 struct BookshelfView: View {
     let sections: [(status: WatchStatus, entries: [Entry])]
     @State private var palette = CoverPalette()
     @State private var frames = SpineFrames()
+    @State private var swipe = SpineSwipe()
     @State private var selectedID: UUID?
 
     private static let space = "bookshelf"
@@ -27,7 +29,14 @@ struct BookshelfView: View {
                         }
                     }
                     .padding(.bottom, 24)
+                    .contentShape(.rect)
+                    .gesture(SpineSwipeGesture(space: Self.space) {
+                        if selectedID == nil { swipe.move(to: $0, frames: frames.byID) }
+                    } onEnd: {
+                        swipe.end()
+                    })
                 }
+                .modifier(SpineSwipeFeedback(swipe: swipe))
                 .accessibilityHidden(selected != nil)
 
                 if let entry = selected {
@@ -80,13 +89,16 @@ struct BookshelfView: View {
     private func spine(_ book: SpineBook) -> some View {
         let color = palette.color(for: book)
         return Button {
-            if selectedID == nil { selectedID = book.id }
+            // Soltar el dedo tras recorrer los lomos no abre ninguno.
+            if selectedID == nil, swipe.finger == nil { selectedID = book.id }
         } label: {
             SpineFace(book: book, color: color).animation(.easeIn(duration: 0.3), value: color)
         }
         .buttonStyle(.plain)
+        .modifier(SpineLift(swipe: swipe) { frames.byID[book.id] })
         .opacity(selectedID == book.id ? 0 : 1)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { frames.byID[book.id] = $0 }
+        .onDisappear { frames.byID[book.id] = nil }
         .task(id: book.coverURL) { await palette.load(book.coverURL) }
         .accessibilityLabel(book.author.isEmpty ? book.title : "\(book.title), de \(book.author)")
         .accessibilityHint("Saca el libro del estante")
@@ -123,6 +135,8 @@ private struct OpenBookView: View {
     @State private var isClosing = false
     @State private var image: UIImage?
 
+    private static let captionHeight: CGFloat = 196
+
     private enum Stage { case shelved, pulled, open }
 
     /// Dónde va la arista entre el lomo y la portada, y a qué tamaño.
@@ -133,15 +147,17 @@ private struct OpenBookView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let coverHeight = max(min(proxy.size.height * 0.6, proxy.size.width * 0.62 * 1.5), 1)
+            // Debajo de la portada queda sitio para el título, la nota, las fechas y los botones.
+            let coverArea = proxy.size.height - Self.captionHeight
+            let coverHeight = max(min(coverArea - 24, proxy.size.width * 0.62 * 1.5), 1)
             let coverSize = CGSize(width: coverHeight / 1.5, height: coverHeight)
             let scale = coverHeight / book.height
             let spineWidth = book.thickness * scale
-            let place = placement(in: proxy.size, coverSize: coverSize, scale: scale)
+            let place = placement(in: CGSize(width: proxy.size.width, height: coverArea), coverSize: coverSize, scale: scale)
             let isOpen = stage == .open
 
             ZStack {
-                Color.black.opacity(isOpen ? 0.65 : 0)
+                Color.black.opacity(isOpen ? 0.75 : 0)
                     .ignoresSafeArea()
                     .contentShape(.rect)
                     .onTapGesture(perform: close)
@@ -155,9 +171,9 @@ private struct OpenBookView: View {
                     .accessibilityHidden(true)
 
                 caption
-                    .frame(maxWidth: .infinity)
                     .padding(.horizontal, 24)
-                    .position(x: proxy.size.width / 2, y: proxy.size.height * 0.85)
+                    .frame(width: proxy.size.width, height: Self.captionHeight, alignment: .top)
+                    .position(x: proxy.size.width / 2, y: coverArea + Self.captionHeight / 2)
                     .opacity(isOpen ? 1 : 0)
                     .disabled(!isOpen)
             }
@@ -181,8 +197,8 @@ private struct OpenBookView: View {
             }
             .multilineTextAlignment(.center)
             .foregroundStyle(.white)
+            if book.rating != nil || book.period != nil { reading }
             HStack(spacing: 12) {
-                if let rating = book.rating { ScoreBadge(score: rating) }
                 NavigationLink("Ver ficha", value: entry).buttonStyle(.borderedProminent)
                 Button("Guardar en el estante", systemImage: "xmark", action: close)
                     .labelStyle(.iconOnly)
@@ -190,10 +206,37 @@ private struct OpenBookView: View {
                     .tint(.white)
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+
+    /// Tu nota y de cuándo a cuándo lo leíste.
+    private var reading: some View {
+        HStack(spacing: 14) {
+            if let rating = book.rating { ScoreBadge(score: rating) }
+            if let period = book.period {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(period.summary()).font(.subheadline.weight(.semibold))
+                    if let days = period.days(), days > 1 {
+                        Text(period.isOngoing ? "Llevas \(days) días" : "\(days) días").font(.caption).opacity(0.8)
+                    }
+                }
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background {
+            // Desenfocado para que no se lean detrás los títulos de los lomos.
+            RoundedRectangle(cornerRadius: 14).fill(.regularMaterial).environment(\.colorScheme, .dark)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func placement(in size: CGSize, coverSize: CGSize, scale: CGFloat) -> Placement {
-        let centered = Placement(hinge: CGPoint(x: (size.width - coverSize.width) / 2, y: size.height * 0.4), scale: 1)
+        let centered = Placement(hinge: CGPoint(x: (size.width - coverSize.width) / 2, y: size.height / 2), scale: 1)
         guard let origin, !reduceMotion else { return centered }
         switch stage {
         case .shelved: return Placement(hinge: CGPoint(x: origin.maxX, y: origin.midY), scale: 1 / scale)
