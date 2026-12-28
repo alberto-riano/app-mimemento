@@ -285,6 +285,14 @@ struct RecommendationTests {
         #expect(try TMDBClient.parseSearch(Data(json.utf8), kind: .movie).map(\.publicRating) == [8.1, nil])
     }
 
+    @Test func readsScoresWithCommaOrDot() {
+        #expect(Format.parseScore("8,3") == 8.3)
+        #expect(Format.parseScore(" 8.3 ") == 8.3)
+        #expect(Format.parseScore("10") == 10)
+        #expect(Format.parseScore("83") == nil)
+        #expect(Format.parseScore("") == nil)
+    }
+
     @Test func backupKeepsRecommendation() throws {
         let data = try Backup(entries: [movie("Dune", by: "Ana", tmdb: 8.1, filmaffinity: 7.8)]).encoded()
         let item = try #require(try Backup.decode(data).entries.first)

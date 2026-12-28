@@ -138,8 +138,7 @@ struct RecommendationSection: View {
                     LabeledContent("TMDB") { Text(Format.score(rating)).monospacedDigit() }
                 }
                 LabeledField("Filmaffinity") {
-                    TextField("Sin apuntar", value: filmaffinity, format: .number.precision(.fractionLength(0...1)))
-                        .keyboardType(.decimalPad)
+                    ScoreField(rating: $entry.filmaffinityRating)
                 }
                 if let url = Recommendations.filmaffinityURL(title: entry.title), !entry.title.isEmpty {
                     Link("Buscar en Filmaffinity", destination: url)
@@ -152,9 +151,28 @@ struct RecommendationSection: View {
             .task(id: entry.externalID) { await Recommendations.loadPublicRating(entry) }
         }
     }
+}
 
-    private var filmaffinity: Binding<Double?> {
-        Binding { entry.filmaffinityRating } set: { entry.filmaffinityRating = $0.map { min(max($0, 0), 10) } }
+/// Nota con decimales. Se guarda mientras se escribe, porque el teclado numérico no tiene botón para confirmar.
+private struct ScoreField: View {
+    @Binding var rating: Double?
+    @State private var text: String
+    @FocusState private var isFocused: Bool
+
+    init(rating: Binding<Double?>) {
+        _rating = rating
+        _text = State(initialValue: rating.wrappedValue.map(Format.score) ?? "")
+    }
+
+    var body: some View {
+        TextField("Sin apuntar", text: $text)
+            .keyboardType(.decimalPad)
+            .focused($isFocused)
+            .onChange(of: text) { if isFocused { rating = Format.parseScore(text) } }
+            .onChange(of: isFocused) {
+                // Al salir se ve lo que se ha guardado: si no era una nota, el campo queda vacío.
+                if !isFocused { text = rating.map(Format.score) ?? "" }
+            }
     }
 }
 
