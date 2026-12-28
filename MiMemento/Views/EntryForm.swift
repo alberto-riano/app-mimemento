@@ -5,7 +5,10 @@ struct EntryForm: View {
     @Bindable var entry: Entry
 
     var body: some View {
-        Section { EntryHeader(entry: entry) }
+        Section {
+            EntryHeader(entry: entry)
+            if entry.kind == .book { CoverPickerButton(entry: entry) }
+        }
 
         Section("Tu valoración") {
             Picker("Estado", selection: status) {

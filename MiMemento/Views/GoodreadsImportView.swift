@@ -161,12 +161,12 @@ struct CoverFinderSection: View {
                     Text("\(finder.done) de \(finder.total)").monospacedDigit()
                 }
             } else {
-                Button("Buscar portadas que faltan", systemImage: "photo.on.rectangle") { finder.start(in: context) }
+                Button("Buscar y revisar portadas", systemImage: "photo.on.rectangle") { finder.start(in: context) }
             }
         } header: {
             Text("Portadas")
         } footer: {
-            Text(finder.isRunning ? "Puedes seguir usando la app, pero no la cierres hasta que termine." : finder.summary ?? "Las portadas de los libros se buscan en Open Library.")
+            Text(finder.isRunning ? "Puedes seguir usando la app, pero no la cierres hasta que termine." : finder.summary ?? "Las portadas se buscan en Apple Books y, si no están, en Open Library. Las que elijas tú no se cambian.")
         }
     }
 }

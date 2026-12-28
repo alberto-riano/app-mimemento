@@ -26,8 +26,8 @@ struct OpenLibraryClient {
         return try Self.parseEditions(try await Catalog.get(Self.request(components.url!)))
     }
 
-    /// El primer resultado con portada que tenga ese título. Open Library también devuelve otros tomos, adaptaciones y libros sobre la obra.
-    func findBook(title: String, author: String) async throws -> SearchResult? {
+    /// Las fichas con ese título. Open Library también devuelve otros tomos, adaptaciones y libros sobre la obra.
+    func findBooks(title: String, author: String) async throws -> [SearchResult] {
         var components = URLComponents(string: "https://openlibrary.org/search.json")!
         var items = [
             URLQueryItem(name: "title", value: title),
@@ -38,15 +38,13 @@ struct OpenLibraryClient {
         if !author.isEmpty { items.append(URLQueryItem(name: "author", value: author)) }
         components.queryItems = items
         return try Self.parseSearch(try await Catalog.get(Self.request(components.url!)))
-            .first { $0.coverURL != nil && Self.isSameTitle($0.title, title) }
+            .filter { BookMatch.isSameTitle($0.title, title) }
     }
 
-    /// Compara los títulos sin mayúsculas, tildes, signos ni subtítulo: «Sapiens: De animales a dioses» vale para «Sapiens».
-    static func isSameTitle(_ first: String, _ second: String) -> Bool {
-        func key(_ title: String) -> String {
-            LibraryService.normalize(title.split(separator: ":").first.map(String.init) ?? title).filter { $0.isLetter || $0.isNumber }
-        }
-        return key(first) == key(second)
+    /// Portadas de todas las ediciones de una obra, con las españolas primero.
+    func covers(workID: String) async throws -> [URL] {
+        let url = URL(string: "https://openlibrary.org\(workID)/editions.json?limit=100")!
+        return try Self.parseEditionCovers(try await Catalog.get(Self.request(url)))
     }
 
     /// Añade la sinopsis, que solo está en la ficha de la obra.
@@ -107,6 +105,32 @@ struct OpenLibraryClient {
             )
         }
         return editions
+    }
+
+    private struct EditionPage: Decodable {
+        let entries: [Item]
+
+        /// Como en `EditionItem`, una ficha mal formada se queda vacía.
+        struct Item: Decodable {
+            let covers: [Int?]
+            let isSpanish: Bool
+
+            private struct Language: Decodable { let key: String }
+            private enum CodingKeys: String, CodingKey { case covers, languages }
+
+            init(from decoder: Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                covers = (try? container.decode([Int?].self, forKey: .covers)) ?? []
+                let languages = (try? container.decode([Language].self, forKey: .languages)) ?? []
+                isSpanish = languages.contains { $0.key == "/languages/spa" }
+            }
+        }
+    }
+
+    static func parseEditionCovers(_ data: Data) throws -> [URL] {
+        let editions = try JSONDecoder().decode(EditionPage.self, from: data).entries
+        return (editions.filter(\.isSpanish) + editions.filter { !$0.isSpanish })
+            .compactMap { edition in edition.covers.compactMap { coverURL($0) }.first }
     }
 
     private struct SearchPage: Decodable { let docs: [Doc] }

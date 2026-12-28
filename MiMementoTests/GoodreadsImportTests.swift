@@ -117,18 +117,10 @@ struct GoodreadsImportTests {
         #expect(editions["2"] == nil)
     }
 
-    @Test func titleSearchRejectsOtherBooks() {
-        #expect(OpenLibraryClient.isSameTitle("EL NOMBRE DE LA ROSA", "El nombre de la rosa"))
-        #expect(OpenLibraryClient.isSameTitle("Sapiens: De animales a dioses", "Sapiens"))
-        #expect(!OpenLibraryClient.isSameTitle("Juego de Tronos 4", "Juego de tronos"))
-        #expect(!OpenLibraryClient.isSameTitle("Apostillas a El nombre de la rosa", "El nombre de la rosa"))
-    }
-
     @Test func coverSearchOnlyFillsWhatIsMissing() {
         let entry = Entry(kind: .book, title: "Nada", length: 304)
-        CoverFinder.fill(entry, coverURL: OpenLibraryClient.coverURL(5), pages: 200, workID: "/works/OL1W")
+        CoverFinder.fill(entry, pages: 200, workID: "/works/OL1W")
         #expect(entry.length == 304)
-        #expect(entry.coverURL == OpenLibraryClient.coverURL(5))
         #expect(entry.externalID == "/works/OL1W")
     }
 }

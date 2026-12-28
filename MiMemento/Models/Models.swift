@@ -113,6 +113,8 @@ final class Entry {
     var genres: [String]
     var synopsis: String
     var coverURL: URL?
+    /// La portada ya se ha comprobado o la has elegido tú: la búsqueda automática no la toca.
+    var isCoverChecked: Bool = false
     /// Origen de la ficha («tmdb» u «openlibrary») e identificador allí. Evita añadir dos veces la misma obra.
     var externalSource: String?
     var externalID: String?

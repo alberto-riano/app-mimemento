@@ -50,7 +50,7 @@ struct SettingsView: View {
                 Section("Acerca de") {
                     LabeledContent("Versión", value: version)
                     LabeledContent("Obras en la biblioteca", value: "\(entries.count)")
-                    Text("Esta app usa la API de TMDB, pero TMDB no la avala ni la certifica. Datos de libros de Open Library.")
+                    Text("Esta app usa la API de TMDB, pero TMDB no la avala ni la certifica. Datos de libros de Open Library y portadas de Apple Books.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }

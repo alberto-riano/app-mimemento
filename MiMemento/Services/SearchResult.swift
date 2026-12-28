@@ -69,7 +69,13 @@ enum Catalog {
     static func details(_ result: SearchResult) async throws -> SearchResult {
         switch result.kind {
         case .movie, .series: return try await TMDBClient(apiKey: AppSettings.tmdbKey).details(result)
-        case .book: return try await OpenLibraryClient().details(result)
+        case .book:
+            var full = try await OpenLibraryClient().details(result)
+            // Si Apple Books no responde, se queda la de Open Library.
+            if let book = try? await AppleBooksClient().findBook(title: result.title, author: result.creator), book.isSpanish || full.coverURL == nil {
+                full.coverURL = book.coverURL
+            }
+            return full
         case .theater, .musical: return result
         }
     }
