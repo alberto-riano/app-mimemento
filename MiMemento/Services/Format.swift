@@ -16,6 +16,16 @@ enum Format {
         date.formatted(.dateTime.month(.abbreviated).locale(locale))
     }
 
+    /// «Enero»
+    static func fullMonth(_ date: Date) -> String {
+        date.formatted(.dateTime.month(.wide).locale(locale)).capitalized(with: locale)
+    }
+
+    /// «12.345»
+    static func count(_ value: Int) -> String {
+        value.formatted(.number.grouping(.automatic).locale(locale))
+    }
+
     /// «7,5» con una cifra decimal como mucho.
     static func score(_ value: Double) -> String {
         value.formatted(.number.precision(.fractionLength(0...1)).locale(locale))

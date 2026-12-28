@@ -15,5 +15,8 @@
 		<key>UIImageRespectsSafeAreaInsets</key>
 		<false/>
 	</dict>
+	<!-- Para «Guardar imagen» al compartir el resumen del año: sin este texto, iOS cierra la app. -->
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Para guardar en Fotos la imagen con el resumen de tu año.</string>
 </dict>
 </plist>

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Cifras de la pestaña Estadísticas. Con `year` solo cuenta lo terminado ese año.
+/// Cifras de la pestaña Estadísticas. Con `year` solo cuenta lo terminado ese año; lo que no tiene fecha de fin (Goodreads no siempre la trae) solo cuenta en «Siempre».
 struct LibraryStats {
     let finished: [Entry]
     let year: Int?
@@ -10,7 +10,7 @@ struct LibraryStats {
         finished = entries.filter { entry in
             guard entry.status == .finished else { return false }
             guard let year else { return true }
-            return calendar.component(.year, from: entry.sortDate) == year
+            return entry.finishedAt.map { calendar.component(.year, from: $0) } == year
         }
     }
 
@@ -60,6 +60,6 @@ struct LibraryStats {
 
     /// Años con algo terminado, del más reciente al más antiguo.
     static func years(_ entries: [Entry], calendar: Calendar = .current) -> [Int] {
-        Set(entries.filter { $0.status == .finished }.map { calendar.component(.year, from: $0.sortDate) }).sorted(by: >)
+        Set(entries.filter { $0.status == .finished }.compactMap(\.finishedAt).map { calendar.component(.year, from: $0) }).sorted(by: >)
     }
 }

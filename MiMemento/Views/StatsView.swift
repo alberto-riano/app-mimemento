@@ -20,6 +20,7 @@ struct StatsView: View {
         let stats = stats
         NavigationStack {
             List {
+                if let year, !YearSummary(allEntries, year: year).isEmpty { Section { summaryLink(year) } }
                 if stats.finished.isEmpty {
                     ContentUnavailableView(
                         "Nada terminado \(year.map { "en \($0)" } ?? "todavía")",
@@ -58,6 +59,22 @@ struct StatsView: View {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /// Con libros, pelis y series juntos, sea cual sea la sección elegida.
+    private func summaryLink(_ year: Int) -> some View {
+        NavigationLink {
+            YearSummaryView(year: year)
+        } label: {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Tu resumen de \(String(year))").font(.headline)
+                    Text("Lo mejor del año y una imagen para compartir").font(.subheadline).foregroundStyle(.secondary)
+                }
+            } icon: {
+                Image(systemName: "sparkles")
             }
         }
     }
