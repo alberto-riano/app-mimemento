@@ -5,5 +5,15 @@
 	<!-- Clave de TMDB que llega de Config/Secrets.xcconfig. El resto del Info.plist lo genera Xcode. -->
 	<key>TMDBAPIKey</key>
 	<string>$(TMDB_API_KEY)</string>
+	<!-- Pantalla de arranque: el logo sobre su azul noche, igual en modo claro y oscuro. -->
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>BrandNight</string>
+		<key>UIImageName</key>
+		<string>Wordmark</string>
+		<key>UIImageRespectsSafeAreaInsets</key>
+		<false/>
+	</dict>
 </dict>
 </plist>

@@ -48,6 +48,15 @@ struct SettingsView: View {
                 CoverFinderSection()
 
                 Section("Acerca de") {
+                    // El logo es dorado y sobre blanco no se leería: lleva siempre su azul noche.
+                    Image("Wordmark")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: 280)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .listRowBackground(Color("BrandNight"))
+                        .accessibilityLabel("MiMemento")
                     LabeledContent("Versión", value: version)
                     LabeledContent("Obras en la biblioteca", value: "\(entries.count)")
                     Text("Esta app usa la API de TMDB, pero TMDB no la avala ni la certifica. Datos de libros de Open Library y portadas de Apple Books.")
