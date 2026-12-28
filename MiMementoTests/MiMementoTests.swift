@@ -262,20 +262,19 @@ struct LibrarySectionTests {
 
 @MainActor
 struct RecommendationTests {
-    private func movie(_ title: String, by name: String?, tmdb: Double? = nil, filmaffinity: Double? = nil) -> Entry {
+    private func movie(_ title: String, by name: String?, tmdb: Double? = nil) -> Entry {
         let entry = Entry(kind: .movie, title: title)
         entry.recommendedBy = name
         entry.publicRating = tmdb
-        entry.filmaffinityRating = filmaffinity
         return entry
     }
 
-    @Test func listsOnlyRecommendedAndPrefersFilmaffinity() {
+    @Test func listsOnlyRecommendedByRating() {
         let entries = [
             movie("Sin nota", by: ""), movie("Mía", by: nil, tmdb: 10),
-            movie("TMDB", by: "Ana", tmdb: 7), movie("FA", by: "Luis", tmdb: 5, filmaffinity: 8.1),
+            movie("TMDB", by: "Ana", tmdb: 7), movie("Mejor", by: "Luis", tmdb: 8.1),
         ]
-        #expect(Recommendations.list(entries, order: .rating).map(\.title) == ["FA", "TMDB", "Sin nota"])
+        #expect(Recommendations.list(entries, order: .rating).map(\.title) == ["Mejor", "TMDB", "Sin nota"])
     }
 
     @Test func tmdbRatingNeedsVotes() throws {
@@ -285,24 +284,78 @@ struct RecommendationTests {
         #expect(try TMDBClient.parseSearch(Data(json.utf8), kind: .movie).map(\.publicRating) == [8.1, nil])
     }
 
-    @Test func readsScoresWithCommaOrDot() {
-        #expect(Format.parseScore("8,3") == 8.3)
-        #expect(Format.parseScore(" 8.3 ") == 8.3)
-        #expect(Format.parseScore("10") == 10)
-        #expect(Format.parseScore("83") == nil)
-        #expect(Format.parseScore("") == nil)
-    }
-
     @Test func backupKeepsRecommendation() throws {
-        let data = try Backup(entries: [movie("Dune", by: "Ana", tmdb: 8.1, filmaffinity: 7.8)]).encoded()
+        let data = try Backup(entries: [movie("Dune", by: "Ana", tmdb: 8.1)]).encoded()
         let item = try #require(try Backup.decode(data).entries.first)
         #expect(item.recommendedBy == "Ana")
         #expect(item.publicRating == 8.1)
-        #expect(item.filmaffinityRating == 7.8)
     }
 
     @Test func filmaffinitySearchEscapesTheTitle() {
         #expect(Recommendations.filmaffinityURL(title: "El niño & yo")?.absoluteString
             == "https://www.filmaffinity.com/es/search.php?stype=title&stext=El%20ni%C3%B1o%20%26%20yo")
+    }
+}
+
+struct WatchOptionsTests {
+    @Test func readsSpainWithoutRepeating() throws {
+        let json = """
+        {"id":1,"results":{"US":{"flatrate":[{"provider_id":9,"provider_name":"Hulu","logo_path":"/h.jpg"}]},
+          "ES":{"link":"https://www.themoviedb.org/movie/1/watch?locale=ES",
+            "flatrate":[{"provider_id":8,"provider_name":"Netflix","logo_path":"/n.jpg"},{"provider_id":1796,"provider_name":"Netflix Standard with Ads","logo_path":"/a.jpg"}],
+            "ads":[{"provider_id":8,"provider_name":"Netflix","logo_path":"/n.jpg"}],
+            "rent":[{"provider_id":2,"provider_name":"Apple TV","logo_path":null}],"buy":[{"provider_id":2,"provider_name":"Apple TV","logo_path":null}]}}}
+        """
+        let options = try #require(try WatchOptions.parse(Data(json.utf8)))
+        #expect(options.included.map(\.name) == ["Netflix"])
+        #expect(options.included.first?.logoURL?.absoluteString == "https://image.tmdb.org/t/p/w92/n.jpg")
+        #expect(options.paid.map(\.name) == ["Apple TV"])
+    }
+
+    @Test func isNilWhenNotInSpain() throws {
+        #expect(try WatchOptions.parse(Data(#"{"results":{"US":{}}}"#.utf8)) == nil)
+        #expect(try WatchOptions.parse(Data(#"{"results":{"ES":{"link":"x"}}}"#.utf8)) == nil)
+    }
+}
+
+struct DateFilterTests {
+    private func finished(_ year: Int?, _ month: Int = 1) -> Entry {
+        let entry = Entry(kind: .book, title: "x", status: .finished)
+        entry.finishedAt = year.map { Calendar.current.date(from: DateComponents(year: $0, month: month, day: 15))! }
+        return entry
+    }
+
+    @Test func filtersByYearMonthAndUndated() {
+        let entries = [finished(2026, 3), finished(2026, 3), finished(2026, 5), finished(2025, 3), finished(nil), Entry(kind: .book, title: "pendiente")]
+        func count(_ filter: DateFilter) -> Int { entries.filter { filter.includes($0) }.count }
+        #expect(count(.all) == 6)
+        #expect(count(.year(2026)) == 3)
+        #expect(count(.month(year: 2026, month: 3)) == 2)
+        #expect(count(.undated) == 1)
+        #expect(DateFilter.years(entries) == [2026, 2025])
+        #expect(DateFilter.months(entries, year: 2026).map(\.month) == [3, 5])
+        #expect(DateFilter.months(entries, year: 2026).map(\.count) == [2, 1])
+    }
+}
+
+struct RatingTests {
+    @Test func ratingMarksAsFinished() {
+        let movie = Entry(kind: .movie, title: "Dune")
+        movie.rate(8, on: Date(timeIntervalSince1970: 100))
+        #expect(movie.status == .finished)
+        #expect(movie.finishedAt == Date(timeIntervalSince1970: 100))
+        movie.rate(nil)
+        #expect(movie.rating == nil)
+        #expect(movie.status == .finished)
+    }
+
+    @Test func ratingKeepsAbandonedAndOldDates() {
+        let book = Entry(kind: .book, title: "x", status: .abandoned)
+        book.rate(3)
+        #expect(book.status == .abandoned)
+        let read = Entry(kind: .book, title: "y")
+        read.setStatus(.finished, on: Date(timeIntervalSince1970: 100))
+        read.rate(9)
+        #expect(read.finishedAt == Date(timeIntervalSince1970: 100))
     }
 }

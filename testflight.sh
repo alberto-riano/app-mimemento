@@ -42,7 +42,7 @@ cat > "$OUT/ExportOptions.plist" <<PLIST
 </plist>
 PLIST
 
-echo "Compilando la versión $BUILD_NUMBER…"
+echo "Compilando la versión ${BUILD_NUMBER}…"
 xcodebuild archive -project MiMemento.xcodeproj -scheme MiMemento \
   -destination "generic/platform=iOS" -archivePath "$OUT/MiMemento.xcarchive" \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" DEVELOPMENT_TEAM="$TEAM_ID" -allowProvisioningUpdates \

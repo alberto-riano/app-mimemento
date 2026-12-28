@@ -50,7 +50,10 @@ struct RecommendationsView: View {
             Section(title) {
                 ForEach(entries) { entry in
                     NavigationLink(value: entry) { RecommendationRow(entry: entry) }
-                        .task(id: entry.externalID) { await Recommendations.loadPublicRating(entry) }
+                        .task(id: entry.externalID) {
+                            await Recommendations.loadPublicRating(entry)
+                            await WatchGuide.shared.load(entry)
+                        }
                         .swipeActions {
                             // Solo deja de ser recomendación: la obra sigue en la biblioteca.
                             Button("Quitar", systemImage: "person.2.slash") {
@@ -83,17 +86,31 @@ private struct RecommendationRow: View {
                             .accessibilityLabel("Te la recomendó \(name)")
                     }
                 }
-                if entry.othersRating != nil {
-                    HStack(spacing: 10) {
-                        if let rating = entry.filmaffinityRating { OthersScore(source: "Filmaffinity", rating: rating) }
-                        if let rating = entry.publicRating { OthersScore(source: "TMDB", rating: rating) }
-                    }
+                HStack(spacing: 14) {
+                    if let rating = entry.publicRating { OthersScore(source: "TMDB", rating: rating) }
+                    if !entry.kind.isLive { FilmaffinityLink(title: entry.title, text: "Filmaffinity").font(.caption) }
                 }
+                WatchLogos(entry: entry)
             }
             Spacer(minLength: 0)
             if let rating = entry.rating { ScoreBadge(score: rating) }
         }
         .padding(.vertical, 2)
+    }
+}
+
+/// Abre la búsqueda del título en Filmaffinity.
+struct FilmaffinityLink: View {
+    let title: String
+    var text = "Ver en Filmaffinity"
+
+    var body: some View {
+        if !title.isEmpty, let url = Recommendations.filmaffinityURL(title: title) {
+            Link(destination: url) { Label(text, systemImage: "arrow.up.right.square").labelStyle(.compact) }
+                // Dentro de una fila de lista, para que se pueda tocar sin abrir la ficha.
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Ver en Filmaffinity")
+        }
     }
 }
 
@@ -113,7 +130,7 @@ private struct OthersScore: View {
     }
 }
 
-/// En la ficha: quién te la recomendó y qué nota le ponen los demás.
+/// En la ficha: quién te la recomendó.
 struct RecommendationSection: View {
     @Bindable var entry: Entry
 
@@ -131,48 +148,6 @@ struct RecommendationSection: View {
                 }
             }
         }
-
-        if !entry.kind.isLive {
-            Section {
-                if let rating = entry.publicRating {
-                    LabeledContent("TMDB") { Text(Format.score(rating)).monospacedDigit() }
-                }
-                LabeledField("Filmaffinity") {
-                    ScoreField(rating: $entry.filmaffinityRating)
-                }
-                if let url = Recommendations.filmaffinityURL(title: entry.title), !entry.title.isEmpty {
-                    Link("Buscar en Filmaffinity", destination: url)
-                }
-            } header: {
-                Text("Nota de los demás")
-            } footer: {
-                Text("La de Filmaffinity se apunta a mano.")
-            }
-            .task(id: entry.externalID) { await Recommendations.loadPublicRating(entry) }
-        }
-    }
-}
-
-/// Nota con decimales. Se guarda mientras se escribe, porque el teclado numérico no tiene botón para confirmar.
-private struct ScoreField: View {
-    @Binding var rating: Double?
-    @State private var text: String
-    @FocusState private var isFocused: Bool
-
-    init(rating: Binding<Double?>) {
-        _rating = rating
-        _text = State(initialValue: rating.wrappedValue.map(Format.score) ?? "")
-    }
-
-    var body: some View {
-        TextField("Sin apuntar", text: $text)
-            .keyboardType(.decimalPad)
-            .focused($isFocused)
-            .onChange(of: text) { if isFocused { rating = Format.parseScore(text) } }
-            .onChange(of: isFocused) {
-                // Al salir se ve lo que se ha guardado: si no era una nota, el campo queda vacío.
-                if !isFocused { text = rating.map(Format.score) ?? "" }
-            }
     }
 }
 

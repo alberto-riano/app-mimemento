@@ -18,7 +18,7 @@ enum Recommendations {
     static func list(_ entries: [Entry], order: Order) -> [Entry] {
         let recommended = entries.filter { $0.recommendedBy != nil && LibrarySection.screen.kinds.contains($0.kind) }
         switch order {
-        case .rating: return recommended.sorted { ($0.othersRating ?? -1, $0.addedAt) > ($1.othersRating ?? -1, $1.addedAt) }
+        case .rating: return recommended.sorted { ($0.publicRating ?? -1, $0.addedAt) > ($1.publicRating ?? -1, $1.addedAt) }
         case .recent: return recommended.sorted { $0.addedAt > $1.addedAt }
         }
     }
@@ -32,7 +32,7 @@ enum Recommendations {
         entry.publicRating = rating
     }
 
-    /// Búsqueda del título en Filmaffinity, para consultar allí la nota.
+    /// Búsqueda del título en Filmaffinity, que no ofrece sus notas a otras apps.
     static func filmaffinityURL(title: String) -> URL? {
         var components = URLComponents(string: "https://www.filmaffinity.com/es/search.php")
         components?.queryItems = [URLQueryItem(name: "stype", value: "title"), URLQueryItem(name: "stext", value: title)]

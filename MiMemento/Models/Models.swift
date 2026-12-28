@@ -139,11 +139,8 @@ final class Entry {
     /// Quién te la recomendó. `nil` si no es una recomendación y vacío si no consta quién.
     var recommendedBy: String?
 
-    // Notas de los demás, de 0 a 10
-    /// Media de TMDB.
+    /// Media de los usuarios de TMDB, de 0 a 10.
     var publicRating: Double?
-    /// Filmaffinity no tiene API, así que esta se apunta a mano.
-    var filmaffinityRating: Double?
 
     // En directo
     var venue: String
@@ -189,7 +186,6 @@ final class Entry {
         self.progress = nil
         self.recommendedBy = nil
         self.publicRating = nil
-        self.filmaffinityRating = nil
         self.venue = ""
         self.city = ""
     }
@@ -220,8 +216,11 @@ final class Entry {
         }
     }
 
-    /// La nota ajena que manda: la de Filmaffinity si está apuntada y, si no, la de TMDB.
-    var othersRating: Double? { filmaffinityRating ?? publicRating }
+    /// Pone o quita la nota. Puntuar algo pendiente o en curso lo marca como visto o leído; quitar la nota no lo desmarca.
+    func rate(_ score: Int?, on date: Date = .now) {
+        rating = score
+        if score != nil, status == .pending || status == .inProgress { setStatus(.finished, on: date) }
+    }
 
     /// «2023 · Christopher Nolan»
     var subtitle: String {

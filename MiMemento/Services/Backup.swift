@@ -37,7 +37,6 @@ struct Backup: Codable {
         var city: String
         var recommendedBy: String?
         var publicRating: Double?
-        var filmaffinityRating: Double?
     }
 
     init(entries: [Entry]) {
@@ -49,7 +48,7 @@ struct Backup: Codable {
                 externalID: entry.externalID, isbn: entry.isbn, goodreadsID: entry.goodreadsID, length: entry.length, seasons: entry.seasons, rating: entry.rating,
                 review: entry.review, isFavorite: entry.isFavorite, addedAt: entry.addedAt, startedAt: entry.startedAt,
                 finishedAt: entry.finishedAt, progress: entry.progress, venue: entry.venue, city: entry.city,
-                recommendedBy: entry.recommendedBy, publicRating: entry.publicRating, filmaffinityRating: entry.filmaffinityRating
+                recommendedBy: entry.recommendedBy, publicRating: entry.publicRating
             )
         }
     }
@@ -98,7 +97,6 @@ struct Backup: Codable {
             entry.city = item.city
             entry.recommendedBy = item.recommendedBy
             entry.publicRating = item.publicRating
-            entry.filmaffinityRating = item.filmaffinityRating
             context.insert(entry)
             added += 1
         }

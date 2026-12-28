@@ -19,6 +19,12 @@ struct TMDBClient {
         return try Self.parseDetails(data, into: result)
     }
 
+    /// Plataformas donde se puede ver en España. `nil` si no está en ninguna.
+    func watchOptions(kind: MediaKind, id: String) async throws -> WatchOptions? {
+        let path = kind == .series ? "tv/\(id)/watch/providers" : "movie/\(id)/watch/providers"
+        return try WatchOptions.parse(try await get(path, [:]))
+    }
+
     private func get(_ path: String, _ parameters: [String: String]) async throws -> Data {
         guard !apiKey.isEmpty else { throw CatalogError.missingTMDBKey }
         var components = URLComponents(url: base.appending(path: path), resolvingAgainstBaseURL: false)!
@@ -33,9 +39,9 @@ struct TMDBClient {
         return try await Catalog.get(request)
     }
 
-    static func imageURL(_ path: String?) -> URL? {
+    static func imageURL(_ path: String?, size: String = "w500") -> URL? {
         guard let path, !path.isEmpty else { return nil }
-        return URL(string: "https://image.tmdb.org/t/p/w500\(path)")
+        return URL(string: "https://image.tmdb.org/t/p/\(size)\(path)")
     }
 
     // MARK: Respuestas

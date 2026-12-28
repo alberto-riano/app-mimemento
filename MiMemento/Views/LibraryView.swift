@@ -7,6 +7,7 @@ struct LibraryView: View {
     @Query(sort: \Entry.addedAt, order: .reverse) private var allEntries: [Entry]
     @AppStorage private var showsShelf: Bool
     @State private var filter = LibraryFilter.all
+    @State private var dates = DateFilter.all
     @State private var order = LibraryOrder.recent
     @State private var search = ""
     @State private var adding: MediaKind?
@@ -19,7 +20,7 @@ struct LibraryView: View {
     private var entries: [Entry] { allEntries.filter { section.kinds.contains($0.kind) } }
 
     private var filtered: [Entry] {
-        entries.filter { filter.includes($0.kind) && LibraryService.matches($0, query: search) }
+        entries.filter { filter.includes($0.kind) && dates.includes($0) && LibraryService.matches($0, query: search) }
     }
 
     private var sections: [(status: WatchStatus, entries: [Entry])] {
@@ -47,7 +48,9 @@ struct LibraryView: View {
                         description: Text(section.emptyHint)
                     )
                 } else if filtered.isEmpty {
-                    if search.isEmpty {
+                    if search.isEmpty, dates != .all {
+                        ContentUnavailableView("Nada en \(dates.title)", systemImage: "calendar", description: Text("No hay nada terminado en esas fechas."))
+                    } else if search.isEmpty {
                         ContentUnavailableView(filter.title, systemImage: filter.symbol, description: Text("Todavía no hay nada aquí."))
                     } else {
                         ContentUnavailableView.search(text: search)
@@ -55,14 +58,17 @@ struct LibraryView: View {
                 }
             }
             .topBar {
-                if section.filters.count > 1 {
-                    Picker("Tipo", selection: $filter) {
-                        ForEach(section.filters) { Text($0.shortTitle).tag($0) }
+                VStack(spacing: 8) {
+                    if section.filters.count > 1 {
+                        Picker("Tipo", selection: $filter) {
+                            ForEach(section.filters) { Text($0.shortTitle).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .padding(.horizontal)
                     }
-                    .pickerStyle(.segmented)
-                    .padding(.horizontal)
-                    .padding(.bottom, 6)
+                    DateFilterBar(filter: $dates, entries: entries.filter { filter.includes($0.kind) })
                 }
+                .padding(.bottom, 6)
             }
             .navigationTitle(section.title)
             .navigationDestination(for: Entry.self) { EntryDetailView(entry: $0) }

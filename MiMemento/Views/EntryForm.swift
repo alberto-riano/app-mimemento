@@ -10,7 +10,16 @@ struct EntryForm: View {
         Section {
             EntryHeader(entry: entry)
             if entry.kind == .book { CoverPickerButton(entry: entry) }
+            if entry.kind == .movie || entry.kind == .series {
+                if let rating = entry.publicRating {
+                    LabeledContent("Nota en TMDB") { Text(Format.score(rating)).monospacedDigit() }
+                }
+                FilmaffinityLink(title: entry.title)
+                    .task(id: entry.externalID) { await Recommendations.loadPublicRating(entry) }
+            }
         }
+
+        WatchSection(entry: entry)
 
         if showsTimeline, ReadingTimeline.applies(to: entry) {
             Section(ReadingTimeline.title(for: entry.kind)) { ReadingTimeline(entry: entry) }
@@ -26,7 +35,7 @@ struct EntryForm: View {
                     Spacer()
                     Text(entry.rating.map { "\($0) / 10" } ?? "Sin nota").foregroundStyle(.secondary).monospacedDigit()
                 }
-                RatingControl(rating: $entry.rating)
+                RatingControl(rating: Binding { entry.rating } set: { score in withAnimation { entry.rate(score) } })
             }
             Toggle("Favorita", systemImage: "heart", isOn: $entry.isFavorite)
             if entry.status == .inProgress {

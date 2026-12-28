@@ -21,11 +21,11 @@ enum Format {
         value.formatted(.number.precision(.fractionLength(0...1)).locale(locale))
     }
 
-    /// Lee una nota de 0 a 10 con coma o con punto, sea cual sea la región del iPhone. `nil` si no es una nota.
-    static func parseScore(_ text: String) -> Double? {
-        let text = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
-        guard let value = Double(text), (0...10).contains(value) else { return nil }
-        return value
+    /// Nombre corto de un mes, del 1 al 12: «Ene».
+    static func monthName(_ month: Int) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = locale
+        return calendar.shortStandaloneMonthSymbols[month - 1].capitalized(with: locale)
     }
 
     /// «2 h 46 min»
