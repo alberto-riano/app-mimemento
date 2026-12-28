@@ -54,7 +54,7 @@ struct LibraryView: View {
                     }
                 }
             }
-            .safeAreaInset(edge: .top) {
+            .topBar {
                 if section.filters.count > 1 {
                     Picker("Tipo", selection: $filter) {
                         ForEach(section.filters) { Text($0.shortTitle).tag($0) }
@@ -62,7 +62,6 @@ struct LibraryView: View {
                     .pickerStyle(.segmented)
                     .padding(.horizontal)
                     .padding(.bottom, 6)
-                    .background(.bar)
                 }
             }
             .navigationTitle(section.title)

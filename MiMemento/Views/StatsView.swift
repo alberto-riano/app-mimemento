@@ -39,14 +39,13 @@ struct StatsView: View {
                     }
                 }
             }
-            .safeAreaInset(edge: .top) {
+            .topBar {
                 Picker("Sección", selection: $section) {
                     ForEach(LibrarySection.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal)
                 .padding(.bottom, 6)
-                .background(.bar)
             }
             .navigationTitle("Estadísticas")
             .navigationDestination(for: Entry.self) { EntryDetailView(entry: $0) }

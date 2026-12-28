@@ -76,14 +76,18 @@ private struct RecommendationRow: View {
                 if !entry.subtitle.isEmpty {
                     Text(entry.subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 }
-                if let name = entry.recommendedBy, !name.isEmpty {
-                    Label(name, systemImage: "person.fill").font(.caption).foregroundStyle(.secondary)
-                        .accessibilityLabel("Te la recomendó \(name)")
-                }
                 HStack(spacing: 10) {
                     KindLabel(kind: entry.kind)
-                    if let rating = entry.filmaffinityRating { OthersScore(source: "Filmaffinity", rating: rating) }
-                    if let rating = entry.publicRating { OthersScore(source: "TMDB", rating: rating) }
+                    if let name = entry.recommendedBy, !name.isEmpty {
+                        Label(name, systemImage: "person.fill").labelStyle(.compact).font(.caption).foregroundStyle(.secondary)
+                            .accessibilityLabel("Te la recomendó \(name)")
+                    }
+                }
+                if entry.othersRating != nil {
+                    HStack(spacing: 10) {
+                        if let rating = entry.filmaffinityRating { OthersScore(source: "Filmaffinity", rating: rating) }
+                        if let rating = entry.publicRating { OthersScore(source: "TMDB", rating: rating) }
+                    }
                 }
             }
             Spacer(minLength: 0)

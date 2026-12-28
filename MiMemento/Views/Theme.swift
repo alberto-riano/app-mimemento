@@ -127,7 +127,34 @@ struct KindLabel: View {
 
     var body: some View {
         Label(kind.name, systemImage: kind.symbol)
+            .labelStyle(.compact)
             .font(.caption.weight(.medium))
             .foregroundStyle(Theme.color(kind))
+    }
+}
+
+/// Icono y texto juntos. En las listas, el estilo del sistema reserva al icono una columna ancha.
+struct CompactLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon
+            configuration.title.lineLimit(1)
+        }
+    }
+}
+
+extension LabelStyle where Self == CompactLabelStyle {
+    static var compact: CompactLabelStyle { CompactLabelStyle() }
+}
+
+extension View {
+    /// Barra fija bajo el título, para los selectores. Desde iOS 26 un fondo propio taparía el título grande, así que lo pone el sistema.
+    @ViewBuilder
+    func topBar(@ViewBuilder content: () -> some View) -> some View {
+        if #available(iOS 26, *) {
+            safeAreaBar(edge: .top, content: content)
+        } else {
+            safeAreaInset(edge: .top) { content().background(.bar) }
+        }
     }
 }
