@@ -2,19 +2,24 @@ import SwiftData
 import SwiftUI
 
 struct LibraryView: View {
+    let section: LibrarySection
     @Environment(\.modelContext) private var context
-    @Query(sort: \Entry.addedAt, order: .reverse) private var entries: [Entry]
-    @AppStorage("showsBookshelf") private var showsBookshelf = false
+    @Query(sort: \Entry.addedAt, order: .reverse) private var allEntries: [Entry]
+    @AppStorage private var showsShelf: Bool
     @State private var filter = LibraryFilter.all
     @State private var order = LibraryOrder.recent
     @State private var search = ""
     @State private var adding: MediaKind?
 
-    /// En los estantes solo hay libros.
-    private var activeFilter: LibraryFilter { showsBookshelf ? .books : filter }
+    init(section: LibrarySection) {
+        self.section = section
+        _showsShelf = AppStorage(wrappedValue: section == .screen, section.shelfKey)
+    }
+
+    private var entries: [Entry] { allEntries.filter { section.kinds.contains($0.kind) } }
 
     private var filtered: [Entry] {
-        entries.filter { activeFilter.includes($0.kind) && LibraryService.matches($0, query: search) }
+        entries.filter { filter.includes($0.kind) && LibraryService.matches($0, query: search) }
     }
 
     private var sections: [(status: WatchStatus, entries: [Entry])] {
@@ -28,7 +33,7 @@ struct LibraryView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if showsBookshelf {
+                if showsShelf {
                     BookshelfView(sections: sections)
                 } else {
                     list
@@ -37,22 +42,22 @@ struct LibraryView: View {
             .overlay {
                 if entries.isEmpty {
                     ContentUnavailableView(
-                        "Tu biblioteca está vacía",
-                        systemImage: "books.vertical",
-                        description: Text("Añade películas, series, libros u obras de teatro con el botón +.")
+                        section.emptyTitle,
+                        systemImage: section.symbol,
+                        description: Text(section.emptyHint)
                     )
                 } else if filtered.isEmpty {
                     if search.isEmpty {
-                        ContentUnavailableView(activeFilter.title, systemImage: activeFilter.symbol, description: Text("Todavía no hay nada aquí."))
+                        ContentUnavailableView(filter.title, systemImage: filter.symbol, description: Text("Todavía no hay nada aquí."))
                     } else {
                         ContentUnavailableView.search(text: search)
                     }
                 }
             }
             .safeAreaInset(edge: .top) {
-                if !showsBookshelf {
+                if section.filters.count > 1 {
                     Picker("Tipo", selection: $filter) {
-                        ForEach(LibraryFilter.allCases) { Text($0.shortTitle).tag($0) }
+                        ForEach(section.filters) { Text($0.shortTitle).tag($0) }
                     }
                     .pickerStyle(.segmented)
                     .padding(.horizontal)
@@ -60,13 +65,13 @@ struct LibraryView: View {
                     .background(.bar)
                 }
             }
-            .navigationTitle(showsBookshelf ? "Mi librería" : "MiMemento")
+            .navigationTitle(section.title)
             .navigationDestination(for: Entry.self) { EntryDetailView(entry: $0) }
-            .searchable(text: $search, prompt: "Título, autor o sala")
+            .searchable(text: $search, prompt: section.searchPrompt)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(showsBookshelf ? "Ver lista" : "Ver estantes", systemImage: showsBookshelf ? "list.bullet" : "books.vertical") {
-                        withAnimation { showsBookshelf.toggle() }
+                    Button(showsShelf ? "Ver lista" : "Ver estantes", systemImage: showsShelf ? "list.bullet" : "books.vertical") {
+                        withAnimation { showsShelf.toggle() }
                     }
                 }
                 ToolbarItem(placement: .topBarLeading) {
@@ -77,11 +82,7 @@ struct LibraryView: View {
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Menu("Añadir", systemImage: "plus") {
-                        ForEach(MediaKind.allCases) { kind in
-                            Button(kind.name, systemImage: kind.symbol) { adding = kind }
-                        }
-                    }
+                    AddMenu(kinds: section.kinds) { adding = $0 }
                 }
             }
             .sheet(item: $adding) { AddEntryView(kind: $0) }
@@ -121,8 +122,26 @@ struct LibraryView: View {
     }
 }
 
+/// Botón +. Con un solo tipo va directo; con varios, los pregunta.
+struct AddMenu: View {
+    let kinds: [MediaKind]
+    let onPick: (MediaKind) -> Void
+
+    var body: some View {
+        if let kind = kinds.first, kinds.count == 1 {
+            Button("Añadir \(kind.name.lowercased())", systemImage: "plus") { onPick(kind) }
+        } else {
+            Menu("Añadir", systemImage: "plus") {
+                ForEach(kinds) { kind in
+                    Button(kind.name, systemImage: kind.symbol) { onPick(kind) }
+                }
+            }
+        }
+    }
+}
+
 enum LibraryFilter: String, CaseIterable, Identifiable {
-    case all, movies, series, books, live
+    case all, movies, series, live
 
     var id: String { rawValue }
 
@@ -131,7 +150,6 @@ enum LibraryFilter: String, CaseIterable, Identifiable {
         case .all: "Todo"
         case .movies: "Pelis"
         case .series: "Series"
-        case .books: "Libros"
         case .live: "Directo"
         }
     }
@@ -141,17 +159,15 @@ enum LibraryFilter: String, CaseIterable, Identifiable {
         case .all: "Todo"
         case .movies: "Películas"
         case .series: "Series"
-        case .books: "Libros"
         case .live: "Teatro y musicales"
         }
     }
 
     var symbol: String {
         switch self {
-        case .all: "books.vertical"
+        case .all: "square.stack"
         case .movies: MediaKind.movie.symbol
         case .series: MediaKind.series.symbol
-        case .books: MediaKind.book.symbol
         case .live: MediaKind.theater.symbol
         }
     }
@@ -161,7 +177,6 @@ enum LibraryFilter: String, CaseIterable, Identifiable {
         case .all: true
         case .movies: kind == .movie
         case .series: kind == .series
-        case .books: kind == .book
         case .live: kind.isLive
         }
     }
@@ -236,6 +251,9 @@ struct EntryRow: View {
             return entry.kind == .series ? "Temporada \(progress)" : nil
         case .finished:
             return entry.finishedAt.map(Format.date)
+        case .pending:
+            guard let name = entry.recommendedBy, !name.isEmpty else { return nil }
+            return "De \(name)"
         default:
             return nil
         }
@@ -243,5 +261,5 @@ struct EntryRow: View {
 }
 
 #Preview {
-    LibraryView().modelContainer(AppDatabase.preview)
+    LibraryView(section: .screen).modelContainer(AppDatabase.preview)
 }

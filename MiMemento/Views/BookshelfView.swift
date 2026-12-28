@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Los libros de canto en sus estantes. Al tocar uno sale del estante, gira y enseña la portada.
+/// Los libros, o las cajas de pelis y series, de canto en sus estantes. Al tocar uno sale del estante, gira y enseña la portada.
 /// Al pasar el dedo de lado por los lomos, van asomando.
 struct BookshelfView: View {
     let sections: [(status: WatchStatus, entries: [Entry])]
@@ -101,7 +101,7 @@ struct BookshelfView: View {
         .onDisappear { frames.byID[book.id] = nil }
         .task(id: book.coverURL) { await palette.load(book.coverURL) }
         .accessibilityLabel(book.author.isEmpty ? book.title : "\(book.title), de \(book.author)")
-        .accessibilityHint("Saca el libro del estante")
+        .accessibilityHint(book.isCase ? "Saca la caja del estante" : "Saca el libro del estante")
     }
 }
 
@@ -190,7 +190,7 @@ private struct OpenBookView: View {
     private var caption: some View {
         VStack(spacing: 10) {
             VStack(spacing: 2) {
-                Text(book.title).font(.system(.title3, design: .serif, weight: .semibold)).lineLimit(2)
+                Text(book.title).font(.system(.title3, design: book.isCase ? .default : .serif, weight: .semibold)).lineLimit(2)
                 if !book.author.isEmpty {
                     Text(book.author).font(.subheadline).opacity(0.8).lineLimit(1)
                 }
@@ -215,7 +215,7 @@ private struct OpenBookView: View {
             if let rating = book.rating { ScoreBadge(score: rating) }
             if let period = book.period {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(period.summary()).font(.subheadline.weight(.semibold))
+                    Text(period.summary(for: book.kind)).font(.subheadline.weight(.semibold))
                     if let days = period.days(), days > 1 {
                         Text(period.isOngoing ? "Llevas \(days) días" : "\(days) días").font(.caption).opacity(0.8)
                     }

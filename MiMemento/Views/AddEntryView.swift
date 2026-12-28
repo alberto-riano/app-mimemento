@@ -4,6 +4,8 @@ import SwiftUI
 /// Buscar una obra en el catálogo y añadirla, o apuntarla a mano.
 struct AddEntryView: View {
     let kind: MediaKind
+    /// Al añadir desde Recomendadas, la obra ya nace marcada como recomendación.
+    var isRecommendation = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @State private var query = ""
@@ -22,7 +24,7 @@ struct AddEntryView: View {
         NavigationStack(path: $path) {
             Group {
                 if kind.isLive {
-                    NewEntryView(entry: Entry(kind: kind, title: ""), onAdd: add)
+                    NewEntryView(entry: draft(Entry(kind: kind, title: "")), onAdd: add)
                 } else {
                     searchList
                 }
@@ -64,7 +66,7 @@ struct AddEntryView: View {
             }
             Section {
                 Button("Añadir a mano", systemImage: "square.and.pencil") {
-                    path.append(Draft(entry: Entry(kind: kind, title: query.trimmingCharacters(in: .whitespaces))))
+                    path.append(Draft(entry: draft(Entry(kind: kind, title: query.trimmingCharacters(in: .whitespaces)))))
                 }
             } footer: {
                 if kind == .book {
@@ -125,8 +127,13 @@ struct AddEntryView: View {
             // Si la ficha completa falla, se sigue con lo que trajo la búsqueda.
             let full = (try? await Catalog.details(result)) ?? result
             loadingID = nil
-            path.append(Draft(entry: full.makeEntry()))
+            path.append(Draft(entry: draft(full.makeEntry())))
         }
+    }
+
+    private func draft(_ entry: Entry) -> Entry {
+        if isRecommendation { entry.recommendedBy = "" }
+        return entry
     }
 
     private func add(_ entry: Entry) {

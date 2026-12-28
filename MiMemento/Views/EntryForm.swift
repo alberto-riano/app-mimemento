@@ -36,6 +36,8 @@ struct EntryForm: View {
 
         Section("Fechas") { dates }
 
+        if LibrarySection.screen.kinds.contains(entry.kind) { RecommendationSection(entry: entry) }
+
         if entry.kind.isLive {
             Section("Dónde") {
                 TextField("Teatro o sala", text: $entry.venue)

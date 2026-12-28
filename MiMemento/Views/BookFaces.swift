@@ -17,7 +17,7 @@ struct SpineFace: View {
         // El texto se lee de abajo arriba, como en los libros españoles.
         HStack(spacing: 8 * scale) {
             Text(book.title)
-                .font(.system(size: 13 * scale, weight: .semibold, design: .serif))
+                .font(.system(size: 13 * scale, weight: .semibold, design: book.isCase ? .default : .serif))
                 .lineLimit(2)
                 .minimumScaleFactor(0.6)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -32,19 +32,33 @@ struct SpineFace: View {
             }
         }
         .foregroundStyle(color.textColor)
-        .padding(.horizontal, 15 * scale)
+        .padding(.leading, 15 * scale)
+        // Arriba, las cajas llevan el icono del tipo.
+        .padding(.trailing, (book.isCase ? 30 : 15) * scale)
         .padding(.vertical, 3 * scale)
         .frame(width: height, height: width)
         .rotationEffect(.degrees(-90))
         .frame(width: width, height: height)
         .background { color.color }
         .overlay {
-            VStack {
-                band
-                Spacer()
-                band
+            if book.isCase {
+                VStack {
+                    Image(systemName: book.kind.symbol)
+                        .font(.system(size: 11 * scale, weight: .semibold))
+                        .foregroundStyle(color.textColor)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 24 * scale)
+                        .background(color.textColor.opacity(0.18))
+                    Spacer()
+                }
+            } else {
+                VStack {
+                    band
+                    Spacer()
+                    band
+                }
+                .padding(.vertical, 7 * scale)
             }
-            .padding(.vertical, 7 * scale)
         }
         .overlay {
             // Curva del lomo: luz a la izquierda y sombra en los bordes.
@@ -80,7 +94,7 @@ struct CoverFace: View {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
                 VStack(spacing: 14) {
-                    Text(book.title).font(.system(size: size.width * 0.12, weight: .bold, design: .serif)).lineLimit(5)
+                    Text(book.title).font(.system(size: size.width * 0.12, weight: .bold, design: book.isCase ? .default : .serif)).lineLimit(5)
                     Text(book.author).font(.system(size: size.width * 0.065)).lineLimit(2).opacity(0.85)
                 }
                 .minimumScaleFactor(0.6)

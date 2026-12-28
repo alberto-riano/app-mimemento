@@ -136,6 +136,14 @@ final class Entry {
     var finishedAt: Date?
     /// Por dónde vas: página o temporada.
     var progress: Int?
+    /// Quién te la recomendó. `nil` si no es una recomendación y vacío si no consta quién.
+    var recommendedBy: String?
+
+    // Notas de los demás, de 0 a 10
+    /// Media de TMDB.
+    var publicRating: Double?
+    /// Filmaffinity no tiene API, así que esta se apunta a mano.
+    var filmaffinityRating: Double?
 
     // En directo
     var venue: String
@@ -179,6 +187,9 @@ final class Entry {
         self.startedAt = nil
         self.finishedAt = nil
         self.progress = nil
+        self.recommendedBy = nil
+        self.publicRating = nil
+        self.filmaffinityRating = nil
         self.venue = ""
         self.city = ""
     }
@@ -208,6 +219,9 @@ final class Entry {
             break
         }
     }
+
+    /// La nota ajena que manda: la de Filmaffinity si está apuntada y, si no, la de TMDB.
+    var othersRating: Double? { filmaffinityRating ?? publicRating }
 
     /// «2023 · Christopher Nolan»
     var subtitle: String {

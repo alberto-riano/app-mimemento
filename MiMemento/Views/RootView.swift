@@ -5,7 +5,10 @@ struct RootView: View {
 
     var body: some View {
         TabView {
-            Tab("Biblioteca", systemImage: "books.vertical.fill") { LibraryView() }
+            ForEach(LibrarySection.allCases) { section in
+                Tab(section.title, systemImage: section.symbol) { LibraryView(section: section) }
+            }
+            Tab("Recomendadas", systemImage: "person.2.fill") { RecommendationsView() }
             Tab("Estadísticas", systemImage: "chart.bar.fill") { StatsView() }
             Tab("Ajustes", systemImage: "gearshape.fill") { SettingsView() }
         }

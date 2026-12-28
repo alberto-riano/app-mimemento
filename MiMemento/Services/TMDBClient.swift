@@ -52,6 +52,8 @@ struct TMDBClient {
         let first_air_date: String?
         let overview: String?
         let poster_path: String?
+        let vote_average: Double?
+        let vote_count: Int?
     }
 
     private struct Details: Decodable {
@@ -66,6 +68,14 @@ struct TMDBClient {
         let created_by: [Named]?
         let credits: Credits?
         let poster_path: String?
+        let vote_average: Double?
+        let vote_count: Int?
+    }
+
+    /// Sin votos TMDB devuelve un 0, que no es una nota.
+    private static func rating(_ average: Double?, votes: Int?) -> Double? {
+        guard let average, let votes, votes > 0 else { return nil }
+        return average
     }
 
     static func parseSearch(_ data: Data, kind: MediaKind) throws -> [SearchResult] {
@@ -79,7 +89,8 @@ struct TMDBClient {
                 originalTitle: item.original_title ?? item.original_name ?? "",
                 year: Catalog.year(from: item.release_date ?? item.first_air_date),
                 synopsis: item.overview ?? "",
-                coverURL: imageURL(item.poster_path)
+                coverURL: imageURL(item.poster_path),
+                publicRating: rating(item.vote_average, votes: item.vote_count)
             )
         }
     }
@@ -90,6 +101,7 @@ struct TMDBClient {
         if let overview = details.overview, !overview.isEmpty { result.synopsis = overview }
         result.genres = details.genres?.map(\.name) ?? result.genres
         result.coverURL = imageURL(details.poster_path) ?? result.coverURL
+        result.publicRating = rating(details.vote_average, votes: details.vote_count) ?? result.publicRating
         switch result.kind {
         case .series:
             result.creator = details.created_by?.map(\.name).prefix(3).joined(separator: ", ") ?? ""

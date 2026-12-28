@@ -27,11 +27,12 @@ Compila, firma y sube la app. La primera vez hay que crear la app en App Store C
 
 ## Cómo funciona
 
-- **Biblioteca**: todo junto o filtrado por tipo, en secciones En curso, Pendientes, Terminados y Abandonados. Se busca por título, autor, sala o género y se ordena por fecha, nota o título. Deslizando a la derecha se marca como visto o leído.
-- **Librería**: con el botón de los estantes, los libros se ven de canto, con el grosor según las páginas y el color de la portada. Al tocar uno sale del estante, gira y enseña la portada, tu nota y de cuándo a cuándo lo leíste. Al pasar el dedo de lado por los lomos, van asomando.
+- **Libros** y **Pelis y series**: dos pestañas separadas (el teatro y los musicales van con las pelis), en secciones En curso, Pendientes, Terminados y Abandonados. Se busca por título, autor, sala o género y se ordena por fecha, nota o título. En la lista, deslizando a la derecha se marca como visto o leído.
+- **Estantes**: con el botón de los estantes, los libros se ven de canto, con el grosor según las páginas y el color de la portada, y las pelis y series como cajas de DVD, según los minutos o las temporadas. Al tocar uno sale del estante, gira y enseña la portada, tu nota y cuándo lo leíste o viste. Al pasar el dedo de lado por los lomos, van asomando.
+- **Recomendadas**: las pelis y series que te recomiendan, con quién fue. Se ordenan por la nota de los demás: la media de TMDB, que llega sola, o la de Filmaffinity, que no tiene API y se apunta a mano.
 - **Añadir**: con el botón + eliges el tipo, buscas en el catálogo y completas estado, nota y reseña antes de guardarla. Si no aparece, se puede añadir a mano.
 - **Ficha**: de cuándo a cuándo lo leíste en un calendario (se toca para cambiar la fecha), estado, nota, favorita, por dónde vas (página o temporada), fechas, reseña y la ficha editable.
-- **Estadísticas**: lo terminado por año, por mes y tipo, el reparto de notas y lo mejor puntuado.
+- **Estadísticas**: por separado para libros y para pelis y series, lo terminado por año, por mes y tipo, el reparto de notas y lo mejor puntuado.
 - **Portadas de los libros**: se buscan por título y autor en Apple Books España, que tiene las de la editorial. Si no están, en Open Library, descartando las imágenes que no parecen portadas (capturas de pantalla). Con «Cambiar portada», en la ficha, se elige otra a mano.
 - **Importar de Goodreads**: en Ajustes. Abre la exportación de Goodreads dentro de la app y recoge el CSV al tocar su enlace; también se puede hacer pegando el CSV de <https://www.goodreads.com/review/import> (el archivo con Compartir > Copiar, su contenido, o la tabla copiada de Numbers o Excel) o eligiendo el archivo. Trae estado, nota (las estrellas por dos), reseña, páginas y fechas, y busca las portadas. Repetirla no duplica libros.
 - **Copia de seguridad**: en Ajustes se exporta toda la biblioteca a un JSON y se importa sin duplicar.

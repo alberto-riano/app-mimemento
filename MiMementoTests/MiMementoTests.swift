@@ -151,7 +151,7 @@ struct BackupTests {
 
 struct BookshelfTests {
     private func book(_ title: String = "Nada", pages: Int?) -> SpineBook {
-        SpineBook(id: UUID(), title: title, author: "", pages: pages, coverURL: nil, rating: nil)
+        SpineBook(id: UUID(), title: title, author: "", length: pages, coverURL: nil, rating: nil)
     }
 
     @Test func thicknessGrowsWithPagesWithinLimits() {
@@ -159,6 +159,16 @@ struct BookshelfTests {
         #expect(book(pages: 300).thickness < book(pages: 700).thickness)
         #expect(book(pages: 5000).thickness == 64)
         #expect(book(pages: nil).thickness == book(pages: 0).thickness)
+    }
+
+    @Test func casesShareHeightAndGrowWithLength() {
+        func box(_ kind: MediaKind, title: String = "x", length: Int? = nil, seasons: Int? = nil) -> SpineBook {
+            SpineBook(id: UUID(), title: title, author: "", length: length, coverURL: nil, rating: nil, kind: kind, seasons: seasons)
+        }
+        #expect(box(.movie, title: "Dune").height == box(.series, title: "Separación").height)
+        #expect(box(.movie, length: 90).thickness < box(.movie, length: 180).thickness)
+        #expect(box(.series, seasons: 1).thickness < box(.series, seasons: 6).thickness)
+        #expect(box(.series, seasons: 30).thickness == 64)
     }
 
     @Test func sameTitleAlwaysLooksTheSame() {
@@ -239,5 +249,52 @@ struct SpineSwipeTests {
         #expect(next > 0 && next < under)
         #expect(SpineSwipe.lift(frame: CGRect(x: 300, y: 0, width: 40, height: 150), finger: finger) == 0)
         #expect(SpineSwipe.lift(frame: CGRect(x: 90, y: 200, width: 40, height: 150), finger: finger) == 0)
+    }
+}
+
+struct LibrarySectionTests {
+    @Test func everyKindIsInExactlyOneSection() {
+        let kinds = LibrarySection.allCases.flatMap(\.kinds)
+        #expect(kinds.count == MediaKind.allCases.count)
+        #expect(Set(kinds) == Set(MediaKind.allCases))
+    }
+}
+
+@MainActor
+struct RecommendationTests {
+    private func movie(_ title: String, by name: String?, tmdb: Double? = nil, filmaffinity: Double? = nil) -> Entry {
+        let entry = Entry(kind: .movie, title: title)
+        entry.recommendedBy = name
+        entry.publicRating = tmdb
+        entry.filmaffinityRating = filmaffinity
+        return entry
+    }
+
+    @Test func listsOnlyRecommendedAndPrefersFilmaffinity() {
+        let entries = [
+            movie("Sin nota", by: ""), movie("Mía", by: nil, tmdb: 10),
+            movie("TMDB", by: "Ana", tmdb: 7), movie("FA", by: "Luis", tmdb: 5, filmaffinity: 8.1),
+        ]
+        #expect(Recommendations.list(entries, order: .rating).map(\.title) == ["FA", "TMDB", "Sin nota"])
+    }
+
+    @Test func tmdbRatingNeedsVotes() throws {
+        let json = """
+        {"results":[{"id":1,"title":"A","vote_average":8.1,"vote_count":900},{"id":2,"title":"B","vote_average":0,"vote_count":0}]}
+        """
+        #expect(try TMDBClient.parseSearch(Data(json.utf8), kind: .movie).map(\.publicRating) == [8.1, nil])
+    }
+
+    @Test func backupKeepsRecommendation() throws {
+        let data = try Backup(entries: [movie("Dune", by: "Ana", tmdb: 8.1, filmaffinity: 7.8)]).encoded()
+        let item = try #require(try Backup.decode(data).entries.first)
+        #expect(item.recommendedBy == "Ana")
+        #expect(item.publicRating == 8.1)
+        #expect(item.filmaffinityRating == 7.8)
+    }
+
+    @Test func filmaffinitySearchEscapesTheTitle() {
+        #expect(Recommendations.filmaffinityURL(title: "El niño & yo")?.absoluteString
+            == "https://www.filmaffinity.com/es/search.php?stype=title&stext=El%20ni%C3%B1o%20%26%20yo")
     }
 }

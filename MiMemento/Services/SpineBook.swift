@@ -1,24 +1,37 @@
 import CoreGraphics
 import Foundation
 
-/// Lo que hace falta de un libro para dibujarlo en el estante. Es una copia, así que sigue siendo válida si se borra la ficha.
+/// Lo que hace falta de una obra para dibujarla en el estante: los libros como tomos y lo demás como cajas de DVD. Es una copia, así que sigue siendo válida si se borra la ficha.
 struct SpineBook: Identifiable, Equatable {
     let id: UUID
     let title: String
     let author: String
-    let pages: Int?
+    /// Páginas de un libro o minutos de lo demás.
+    let length: Int?
     let coverURL: URL?
     let rating: Int?
     var period: ReadingPeriod?
+    var kind = MediaKind.book
+    var seasons: Int?
 
-    /// Grosor del lomo según las páginas. Sin páginas, uno intermedio.
+    var isCase: Bool { kind != .book }
+
+    /// Grosor del lomo según las páginas, los minutos o las temporadas. Sin el dato, uno intermedio.
     var thickness: CGFloat {
-        guard let pages, pages > 0 else { return 38 }
-        return min(max(24 + CGFloat(pages) * 0.036, 30), 64)
+        switch kind {
+        case .book:
+            guard let length, length > 0 else { return 38 }
+            return min(max(24 + CGFloat(length) * 0.036, 30), 64)
+        case .series:
+            return min(28 + CGFloat(max(seasons ?? 2, 1)) * 4, 64)
+        case .movie, .theater, .musical:
+            guard let length, length > 0 else { return 32 }
+            return min(max(20 + CGFloat(length) * 0.1, 28), 42)
+        }
     }
 
-    /// Alto del lomo: varía un poco de un libro a otro, siempre igual para el mismo título.
-    var height: CGFloat { 146 + CGFloat(seed % 9) * 4 }
+    /// Alto del lomo. Las cajas son todas iguales; los libros varían un poco, siempre igual para el mismo título.
+    var height: CGFloat { isCase ? 166 : 146 + CGFloat(seed % 9) * 4 }
 
     /// Color hasta que se conoce el de la portada, o si no tiene.
     var fallbackColor: SpineColor { SpineColor.cloth[Int(seed / 9 % UInt64(SpineColor.cloth.count))] }
@@ -32,8 +45,9 @@ struct SpineBook: Identifiable, Equatable {
 extension SpineBook {
     init(_ entry: Entry) {
         self.init(
-            id: entry.id, title: entry.title, author: entry.creator, pages: entry.length,
-            coverURL: entry.coverURL, rating: entry.rating, period: entry.readingPeriod
+            id: entry.id, title: entry.title, author: entry.creator, length: entry.length,
+            coverURL: entry.coverURL, rating: entry.rating, period: entry.readingPeriod,
+            kind: entry.kind, seasons: entry.seasons
         )
     }
 }

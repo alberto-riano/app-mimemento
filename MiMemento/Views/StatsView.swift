@@ -3,8 +3,11 @@ import SwiftData
 import SwiftUI
 
 struct StatsView: View {
-    @Query private var entries: [Entry]
+    @Query private var allEntries: [Entry]
+    @State private var section = LibrarySection.books
     @State private var year: Int? = Calendar.current.component(.year, from: .now)
+
+    private var entries: [Entry] { allEntries.filter { section.kinds.contains($0.kind) } }
 
     private var stats: LibraryStats { LibraryStats(entries, year: year) }
 
@@ -36,6 +39,15 @@ struct StatsView: View {
                     }
                 }
             }
+            .safeAreaInset(edge: .top) {
+                Picker("Sección", selection: $section) {
+                    ForEach(LibrarySection.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+                .padding(.bottom, 6)
+                .background(.bar)
+            }
             .navigationTitle("Estadísticas")
             .navigationDestination(for: Entry.self) { EntryDetailView(entry: $0) }
             .toolbar {
@@ -53,34 +65,40 @@ struct StatsView: View {
 
     private func totals(_ stats: LibraryStats) -> some View {
         Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 14) {
-            GridRow {
-                StatTile(value: "\(stats.count(.movie))", title: "Películas", kind: .movie)
-                StatTile(value: "\(stats.count(.series))", title: "Series", kind: .series)
-            }
-            GridRow {
-                StatTile(value: "\(stats.count(.book))", title: "Libros", kind: .book)
-                StatTile(value: "\(stats.count(.theater) + stats.count(.musical))", title: "En directo", kind: .theater)
-            }
-            GridRow {
-                StatTile(value: stats.averageRating().map(Format.score) ?? "–", title: "Nota media", kind: nil)
-                StatTile(
-                    value: stats.pagesRead > 0 ? "\(stats.pagesRead)" : Format.duration(minutes: stats.movieMinutes),
-                    title: stats.pagesRead > 0 ? "Páginas leídas" : "De películas",
-                    kind: nil
-                )
+            switch section {
+            case .books:
+                GridRow {
+                    StatTile(value: "\(stats.count(.book))", title: "Libros", kind: .book)
+                    StatTile(value: "\(stats.pagesRead)", title: "Páginas leídas", kind: nil)
+                }
+                GridRow { averageTile(stats) }
+            case .screen:
+                GridRow {
+                    StatTile(value: "\(stats.count(.movie))", title: "Películas", kind: .movie)
+                    StatTile(value: "\(stats.count(.series))", title: "Series", kind: .series)
+                }
+                GridRow {
+                    StatTile(value: "\(stats.count(.theater) + stats.count(.musical))", title: "En directo", kind: .theater)
+                    StatTile(value: Format.duration(minutes: stats.movieMinutes), title: "De películas", kind: nil)
+                }
+                GridRow { averageTile(stats) }
             }
         }
         .padding(.vertical, 6)
     }
 
+    private func averageTile(_ stats: LibraryStats) -> some View {
+        StatTile(value: stats.averageRating().map(Format.score) ?? "–", title: "Nota media", kind: nil)
+    }
+
     private func monthlyChart(_ stats: LibraryStats) -> some View {
         Chart {
-            ForEach(Array(stats.monthly().enumerated()), id: \.offset) { _, item in
+            ForEach(Array(stats.monthly().filter { section.kinds.contains($0.kind) }.enumerated()), id: \.offset) { _, item in
                 BarMark(x: .value("Mes", item.month, unit: .month), y: .value("Obras", item.count))
                     .foregroundStyle(by: .value("Tipo", item.kind.pluralName))
             }
         }
-        .chartForegroundStyleScale(domain: MediaKind.allCases.map(\.pluralName), range: MediaKind.allCases.map { Theme.color($0) })
+        .chartForegroundStyleScale(domain: section.kinds.map(\.pluralName), range: section.kinds.map { Theme.color($0) })
         .chartXAxis {
             AxisMarks(values: .stride(by: .month)) { _ in
                 AxisValueLabel(format: .dateTime.month(.narrow), centered: true)

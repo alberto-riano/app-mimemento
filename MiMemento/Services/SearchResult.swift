@@ -14,6 +14,8 @@ struct SearchResult: Identifiable, Hashable, Sendable {
     var coverURL: URL?
     var length: Int?
     var seasons: Int?
+    /// Media de los usuarios del catálogo, de 0 a 10.
+    var publicRating: Double?
 
     var id: String { "\(source):\(externalID)" }
 
@@ -22,7 +24,7 @@ struct SearchResult: Identifiable, Hashable, Sendable {
     }
 
     func makeEntry(status: WatchStatus = .pending) -> Entry {
-        Entry(
+        let entry = Entry(
             kind: kind,
             title: title,
             status: status,
@@ -37,6 +39,8 @@ struct SearchResult: Identifiable, Hashable, Sendable {
             length: length,
             seasons: seasons
         )
+        entry.publicRating = publicRating
+        return entry
     }
 }
 
