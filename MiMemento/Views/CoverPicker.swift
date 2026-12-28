@@ -85,9 +85,30 @@ struct CoverPicker: View {
         let works = ((try? await client.findBooks(title: title, author: author)) ?? []).map(\.externalID)
         let saved = entry.externalSource == OpenLibraryClient.source ? entry.externalID : nil
         for work in Set(works + [saved].compactMap { $0 }).sorted().prefix(3) {
-            add((try? await client.covers(workID: work)) ?? [])
+            await addChecked((try? await client.covers(workID: work)) ?? [], title: title)
         }
         isLoading = false
+    }
+
+    /// Las de Open Library se comprueban antes de enseñarlas, de cuatro en cuatro: las suben voluntarios y hay capturas de pantalla.
+    private func addChecked(_ urls: [URL], title: String) async {
+        let pending = urls.filter { !covers.contains($0) }
+        for start in stride(from: 0, to: pending.count, by: 4) {
+            guard !Task.isCancelled else { return }
+            let batch = Array(pending[start..<min(start + 4, pending.count)])
+            let valid = await withTaskGroup(of: URL?.self) { group in
+                for url in batch {
+                    group.addTask {
+                        guard let data = try? await Catalog.get(URLRequest(url: url)) else { return nil }
+                        return await CoverCheck.isCover(data, title: title) ? url : nil
+                    }
+                }
+                var valid: Set<URL> = []
+                for await url in group { if let url { valid.insert(url) } }
+                return valid
+            }
+            add(batch.filter(valid.contains))
+        }
     }
 
     private func add(_ urls: [URL]) {
