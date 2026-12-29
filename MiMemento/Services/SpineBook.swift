@@ -96,6 +96,22 @@ struct SpineColor: Equatable, Codable, Sendable {
         return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue) > 0.179
     }
 
+    /// Sitio en un estante ordenado por color: primero como el arcoíris y al final los grises, del blanco al negro.
+    var shelfOrder: Double {
+        let high = max(red, green, blue), low = min(red, green, blue), chroma = high - low
+        guard chroma > 0.1 else { return 100 + (1 - high) }
+        let sextant: Double = if high == red {
+            (green - blue) / chroma
+        } else if high == green {
+            (blue - red) / chroma + 2
+        } else {
+            (red - green) / chroma + 4
+        }
+        // En tramos de 15 grados centrados en cada color, y dentro de cada uno de claro a oscuro. El rojo queda entero al principio.
+        let tone = Int((sextant * 4).rounded() + 24) % 24
+        return Double(tone) * 2 + (1 - high)
+    }
+
     /// Color que domina en unos píxeles RGBA de 8 bits. Los colores vivos pesan más que los grises, blancos y negros.
     static func dominant(rgba pixels: [UInt8]) -> SpineColor? {
         struct Bin { var red = 0.0, green = 0.0, blue = 0.0, count = 0.0, weight = 0.0 }

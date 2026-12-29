@@ -8,13 +8,16 @@ struct LibraryView: View {
     @AppStorage private var showsShelf: Bool
     @State private var filter = LibraryFilter.all
     @State private var dates = DateFilter.all
-    @State private var order = LibraryOrder.recent
+    @AppStorage private var order: LibraryOrder
+    @AppStorage(ShelfStyle.defaultsKey) private var shelfStyle = ShelfStyle.automatic
+    @Environment(FinishCelebration.self) private var celebration: FinishCelebration?
     @State private var search = ""
     @State private var adding: MediaKind?
 
     init(section: LibrarySection) {
         self.section = section
         _showsShelf = AppStorage(wrappedValue: section == .screen, section.shelfKey)
+        _order = AppStorage(wrappedValue: .recent, section.orderKey)
     }
 
     private var entries: [Entry] { allEntries.filter { section.kinds.contains($0.kind) } }
@@ -35,7 +38,7 @@ struct LibraryView: View {
         NavigationStack {
             Group {
                 if showsShelf {
-                    BookshelfView(sections: sections)
+                    BookshelfView(sections: sections, sortsByColor: order == .color)
                 } else {
                     list
                 }
@@ -57,7 +60,7 @@ struct LibraryView: View {
                     }
                 }
             }
-            .topBar(background: showsShelf ? AnyShapeStyle(Theme.shelfBack) : AnyShapeStyle(.bar)) {
+            .topBar(background: showsShelf ? AnyShapeStyle(Theme.shelf(shelfStyle).back) : AnyShapeStyle(.bar)) {
                 VStack(spacing: 8) {
                     if section.filters.count > 1 {
                         Picker("Tipo", selection: $filter) {
@@ -80,9 +83,16 @@ struct LibraryView: View {
                     }
                 }
                 ToolbarItem(placement: .topBarLeading) {
-                    Menu("Ordenar", systemImage: "arrow.up.arrow.down") {
+                    Menu(showsShelf ? "Orden y estantería" : "Ordenar", systemImage: "arrow.up.arrow.down") {
                         Picker("Ordenar", selection: $order) {
-                            ForEach(LibraryOrder.allCases) { Text($0.title).tag($0) }
+                            // En la lista no se ven los lomos.
+                            ForEach(LibraryOrder.allCases.filter { showsShelf || $0 != .color }) { Text($0.title).tag($0) }
+                        }
+                        if showsShelf {
+                            Picker("Estantería", systemImage: "paintpalette", selection: $shelfStyle) {
+                                ForEach(ShelfStyle.allCases) { Text($0.title).tag($0) }
+                            }
+                            .pickerStyle(.menu)
                         }
                     }
                 }
@@ -110,6 +120,7 @@ struct LibraryView: View {
                                 if entry.status != .finished {
                                     Button(WatchStatus.finished.title(for: entry.kind), systemImage: "checkmark") {
                                         withAnimation { entry.setStatus(.finished) }
+                                        celebration?.celebrate(entry)
                                     }
                                     .tint(.green)
                                 }
@@ -188,7 +199,7 @@ enum LibraryFilter: String, CaseIterable, Identifiable {
 }
 
 enum LibraryOrder: String, CaseIterable, Identifiable {
-    case recent, rating, title
+    case recent, rating, title, color
 
     var id: String { rawValue }
 
@@ -197,12 +208,14 @@ enum LibraryOrder: String, CaseIterable, Identifiable {
         case .recent: "Recientes"
         case .rating: "Nota"
         case .title: "Título"
+        case .color: "Color del lomo"
         }
     }
 
     func sort(_ entries: [Entry], status: WatchStatus) -> [Entry] {
         switch self {
-        case .recent:
+        // El color lo sabe la librería, que ordena después.
+        case .recent, .color:
             switch status {
             case .pending: entries.sorted { $0.addedAt > $1.addedAt }
             case .inProgress: entries.sorted { ($0.startedAt ?? $0.addedAt) > ($1.startedAt ?? $1.addedAt) }

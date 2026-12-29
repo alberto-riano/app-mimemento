@@ -5,6 +5,7 @@ struct EntryDetailView: View {
     @Bindable var entry: Entry
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(FinishCelebration.self) private var celebration: FinishCelebration?
     @State private var confirmsDelete = false
 
     var body: some View {
@@ -24,6 +25,9 @@ struct EntryDetailView: View {
             }
         } message: {
             Text("Se borrarán también tu nota y tu reseña.")
+        }
+        .onChange(of: entry.status) { _, status in
+            if status == .finished { celebration?.celebrate(entry) }
         }
         .onDisappear { try? context.save() }
     }

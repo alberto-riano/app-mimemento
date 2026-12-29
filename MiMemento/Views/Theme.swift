@@ -13,7 +13,25 @@ enum Theme {
         return adaptive(pair.0, pair.1)
     }
 
-    // Madera de la librería: roble claro de día y nogal de noche.
+    struct ShelfColors {
+        let back, top, edge, text: Color
+    }
+
+    /// Colores de cada librería. Todas se oscurecen de noche, para que se lean encima el título y los botones del sistema.
+    static func shelf(_ style: ShelfStyle) -> ShelfColors {
+        switch style {
+        case .automatic:
+            ShelfColors(back: shelfBack, top: shelfTop, edge: shelfEdge, text: shelfText)
+        case .oak:
+            ShelfColors(back: adaptive(0xE8D2B0, 0x45331F), top: adaptive(0xC08F58, 0xB08552), edge: adaptive(0x94643A, 0x80582F), text: adaptive(0x4A2E17, 0xF1E2CB))
+        case .walnut:
+            ShelfColors(back: adaptive(0xB39270, 0x2B1D14), top: adaptive(0x6B4529, 0x6B4529), edge: adaptive(0x452A18, 0x452A18), text: adaptive(0x2B1A0E, 0xEBD9BF))
+        case .white:
+            ShelfColors(back: adaptive(0xE9EAEC, 0x2A2C30), top: adaptive(0xFFFFFF, 0xC9CCD1), edge: adaptive(0xD0D3D8, 0x9A9EA5), text: adaptive(0x3A3D42, 0xECEDEF))
+        }
+    }
+
+    // Madera de la librería automática: roble claro de día y nogal de noche.
     static let shelfBack = adaptive(0xE8D2B0, 0x2B1D14)
     static let shelfTop = adaptive(0xC08F58, 0x6B4529)
     static let shelfEdge = adaptive(0x94643A, 0x452A18)

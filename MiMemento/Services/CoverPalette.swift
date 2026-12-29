@@ -32,8 +32,10 @@ final class CoverPalette {
     }
 
     /// Si ya se sabe con qué color se queda el lomo.
-    func isReady(_ book: SpineBook) -> Bool {
-        guard let key = book.coverURL?.absoluteString else { return true }
+    func isReady(_ book: SpineBook) -> Bool { book.coverURL.map(isReady) ?? true }
+
+    func isReady(_ url: URL) -> Bool {
+        let key = url.absoluteString
         return colors[key] != nil || usesFallback.contains(key)
     }
 
@@ -62,6 +64,19 @@ final class CoverPalette {
         saved[key] = color
         if !usesFallback.contains(key) { colors[key] = color }
         defaults.set(try? JSONEncoder().encode(saved), forKey: Self.key)
+    }
+
+    /// Calcula los que falten, de seis en seis.
+    func load(all urls: Set<URL>) async {
+        var pending = urls.filter { !isReady($0) }.makeIterator()
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<6 {
+                if let url = pending.next() { group.addTask { await self.load(url) } }
+            }
+            while await group.next() != nil {
+                if !Task.isCancelled, let url = pending.next() { group.addTask { await self.load(url) } }
+            }
+        }
     }
 
     /// Imagen de la portada, de memoria si ya se ha descargado.

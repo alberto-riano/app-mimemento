@@ -56,6 +56,14 @@ enum LibrarySection: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Dónde se guarda el orden elegido.
+    var orderKey: String {
+        switch self {
+        case .books: "booksOrder"
+        case .screen: "screenOrder"
+        }
+    }
+
     /// Dónde se guarda si esta sección se ve en estantes o en lista.
     var shelfKey: String {
         switch self {

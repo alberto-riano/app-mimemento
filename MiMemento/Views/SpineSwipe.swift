@@ -8,16 +8,24 @@ final class SpineSwipe {
     private(set) var finger: CGPoint?
     /// Libro que tiene justo debajo.
     private(set) var bookID: UUID?
+    /// Fuerza del toque al pasar por él, de 0 a 1.
+    @ObservationIgnored private(set) var tapIntensity = 0.0
 
     func move(to point: CGPoint, frames: [UUID: CGRect]) {
         finger = point
-        let id = frames.first { Self.lift(frame: $0.value, finger: point) == Self.maxLift }?.key
-        if id != bookID { bookID = id }
+        let book = frames.first { Self.lift(frame: $0.value, finger: point) == Self.maxLift }
+        if let book { tapIntensity = Self.tapIntensity(thickness: book.value.width) }
+        if book?.key != bookID { bookID = book?.key }
     }
 
     func end() {
         finger = nil
         bookID = nil
+    }
+
+    /// Los tomos gordos se notan más que los finos.
+    nonisolated static func tapIntensity(thickness: CGFloat) -> Double {
+        0.55 + 0.45 * min(max((thickness - 28) / 36, 0), 1)
     }
 
     nonisolated static let maxLift: CGFloat = 30
@@ -53,7 +61,9 @@ struct SpineSwipeFeedback: ViewModifier {
     let swipe: SpineSwipe
 
     func body(content: Content) -> some View {
-        content.sensoryFeedback(.selection, trigger: swipe.bookID) { _, new in new != nil }
+        content.sensoryFeedback(trigger: swipe.bookID) { _, new in
+            new == nil ? nil : .impact(flexibility: .rigid, intensity: swipe.tapIntensity)
+        }
     }
 }
 

@@ -197,6 +197,12 @@ struct BookshelfTests {
         #expect(ShelfRow.rows(books, width: 0).count == books.count)
     }
 
+    @Test func shelfOrderGoesAroundTheRainbowAndEndsInGrays() {
+        // Rojo, granate rosado, teja, ocre, amarillo, verde, azul, blanco, gris y negro.
+        let colors: [UInt32] = [0xE02020, 0x802028, 0xA5502F, 0xB9873A, 0xE0D020, 0x20A040, 0x2040C0, 0xF5F5F5, 0x808080, 0x101010]
+        #expect(colors.shuffled().sorted { SpineColor(hex: $0).shelfOrder < SpineColor(hex: $1).shelfOrder } == colors)
+    }
+
     @Test func dominantColorPrefersVividOverWhite() throws {
         let white = Array(repeating: [UInt8](arrayLiteral: 255, 255, 255, 255), count: 60).flatMap { $0 }
         let red = Array(repeating: [UInt8](arrayLiteral: 200, 20, 20, 255), count: 40).flatMap { $0 }
@@ -256,8 +262,26 @@ struct SpineSwipeTests {
         let next = SpineSwipe.lift(frame: CGRect(x: 131, y: 0, width: 40, height: 150), finger: finger)
         #expect(under == SpineSwipe.maxLift)
         #expect(next > 0 && next < under)
+        #expect(SpineSwipe.tapIntensity(thickness: 30) < SpineSwipe.tapIntensity(thickness: 60))
+        #expect(SpineSwipe.tapIntensity(thickness: 200) == 1)
         #expect(SpineSwipe.lift(frame: CGRect(x: 300, y: 0, width: 40, height: 150), finger: finger) == 0)
         #expect(SpineSwipe.lift(frame: CGRect(x: 90, y: 200, width: 40, height: 150), finger: finger) == 0)
+    }
+}
+
+@MainActor
+struct FinishCelebrationTests {
+    @Test func returnsToAShelfWithTheLatestOfItsSection() {
+        func entry(_ kind: MediaKind, _ status: WatchStatus = .finished, day: Double) -> Entry {
+            let entry = Entry(kind: kind, title: "\(kind) \(day)", status: status)
+            entry.finishedAt = Date(timeIntervalSince1970: day * 86_400)
+            return entry
+        }
+        let done = entry(.movie, day: 9)
+        let old = entry(.series, day: 1), recent = entry(.musical, day: 5)
+        let all = [old, done, entry(.book, day: 6), entry(.movie, .pending, day: 7), recent]
+        #expect(FinishCelebration.neighbours(of: done, in: all).map(\.id) == [recent.id, old.id])
+        #expect(FinishCelebration.neighbours(of: done, in: all, limit: 1).map(\.id) == [recent.id])
     }
 }
 

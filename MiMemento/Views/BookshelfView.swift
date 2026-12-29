@@ -4,6 +4,8 @@ import SwiftUI
 /// Al pasar el dedo de lado por los lomos, van asomando.
 struct BookshelfView: View {
     let sections: [(status: WatchStatus, entries: [Entry])]
+    var sortsByColor = false
+    @AppStorage(ShelfStyle.defaultsKey) private var style = ShelfStyle.automatic
     private let palette = CoverPalette.shared
     @State private var frames = SpineFrames()
     @State private var swipe = SpineSwipe()
@@ -25,7 +27,7 @@ struct BookshelfView: View {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(sections, id: \.status) { section in
                             header(section.status, count: section.entries.count)
-                            ForEach(ShelfRow.rows(section.entries.map(SpineBook.init), width: width)) { shelf($0) }
+                            ForEach(ShelfRow.rows(arranged(section.entries), width: width)) { shelf($0) }
                         }
                     }
                     .padding(.bottom, 24)
@@ -49,12 +51,15 @@ struct BookshelfView: View {
             }
             .coordinateSpace(.named(Self.space))
         }
-        .background { Theme.shelfBack.ignoresSafeArea() }
-        // Los colores de los estantes de más abajo, para que ya estén al llegar.
-        .task {
-            for entry in sections.flatMap(\.entries) {
-                guard !Task.isCancelled else { return }
-                await palette.load(entry.coverURL)
+        .background { Theme.shelf(style).back.ignoresSafeArea() }
+        .animation(.easeInOut(duration: 0.3), value: style)
+        .animation(.default, value: isSorted)
+        // Los colores de los estantes de más abajo, para que ya estén al llegar y para ordenar por ellos.
+        .task(id: covers) {
+            while !Task.isCancelled, !covers.allSatisfy(palette.isReady) {
+                await palette.load(all: covers)
+                // Lo que se estuviera cargando a la vez por otro lado.
+                try? await Task.sleep(for: .milliseconds(200))
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: selectedID)
@@ -64,13 +69,24 @@ struct BookshelfView: View {
         }
     }
 
+    private var covers: Set<URL> { Set(sections.flatMap(\.entries).compactMap(\.coverURL)) }
+
+    /// Se ordena por color cuando ya se saben todos, para que los lomos no vayan saltando de sitio.
+    private var isSorted: Bool { sortsByColor && covers.allSatisfy(palette.isReady) }
+
+    private func arranged(_ entries: [Entry]) -> [SpineBook] {
+        let books = entries.map(SpineBook.init)
+        guard isSorted else { return books }
+        return books.map { (book: $0, order: palette.color(for: $0).shelfOrder) }.sorted { $0.order < $1.order }.map(\.book)
+    }
+
     private func header(_ status: WatchStatus, count: Int) -> some View {
         HStack {
             Text(status.sectionTitle).font(.system(.headline, design: .serif))
             Spacer()
             Text("\(count)").font(.subheadline).monospacedDigit()
         }
-        .foregroundStyle(Theme.shelfText)
+        .foregroundStyle(Theme.shelf(style).text)
         .padding(.horizontal, Self.margin)
         .padding(.top, 18)
         .accessibilityElement(children: .combine)
@@ -89,7 +105,7 @@ struct BookshelfView: View {
                 // Sombra de los libros en el fondo del mueble.
                 LinearGradient(colors: [.clear, .black.opacity(0.22)], startPoint: .top, endPoint: .bottom).frame(height: 60)
             }
-            ShelfBoard()
+            ShelfBoard(colors: Theme.shelf(style))
         }
     }
 
@@ -120,11 +136,14 @@ private final class SpineFrames {
     var byID: [UUID: CGRect] = [:]
 }
 
-private struct ShelfBoard: View {
+struct ShelfBoard: View {
+    let colors: Theme.ShelfColors
+    static let height: CGFloat = 13
+
     var body: some View {
         Rectangle()
-            .fill(LinearGradient(colors: [Theme.shelfTop, Theme.shelfEdge], startPoint: .top, endPoint: .bottom))
-            .frame(height: 13)
+            .fill(LinearGradient(colors: [colors.top, colors.edge], startPoint: .top, endPoint: .bottom))
+            .frame(height: Self.height)
             .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.25)).frame(height: 1) }
             .shadow(color: .black.opacity(0.35), radius: 5, y: 5)
     }
