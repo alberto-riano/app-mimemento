@@ -88,7 +88,7 @@ private struct RecommendationRow: View {
                 }
                 HStack(spacing: 14) {
                     if let rating = entry.publicRating { OthersScore(source: "TMDB", rating: rating) }
-                    if !entry.kind.isLive { FilmaffinityLink(title: entry.title, text: "Filmaffinity").font(.caption) }
+                    if !entry.kind.isLive { FilmaffinityLink(title: entry.title) }
                 }
                 WatchLogos(entry: entry)
             }
@@ -99,14 +99,19 @@ private struct RecommendationRow: View {
     }
 }
 
-/// Abre la búsqueda del título en Filmaffinity.
+/// Icono que abre la búsqueda del título en Filmaffinity.
 struct FilmaffinityLink: View {
     let title: String
-    var text = "Ver en Filmaffinity"
 
     var body: some View {
         if !title.isEmpty, let url = Recommendations.filmaffinityURL(title: title) {
-            Link(destination: url) { Label(text, systemImage: "arrow.up.right.square").labelStyle(.compact) }
+            Link(destination: url) {
+                Image(systemName: "film")
+                    .font(.footnote.weight(.semibold))
+                    .padding(7)
+                    .background(.tint.opacity(0.14), in: .circle)
+                    .contentShape(.circle.inset(by: -6))
+            }
                 // Dentro de una fila de lista, para que se pueda tocar sin abrir la ficha.
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Ver en Filmaffinity")

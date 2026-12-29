@@ -84,6 +84,15 @@ struct EntryTests {
         #expect(book.finishedAt == Date(timeIntervalSince1970: 100))
     }
 
+    @Test func startingAgainClearsTheEnd() {
+        let book = Entry(kind: .book, title: "Libro")
+        book.setStatus(.finished, on: Date(timeIntervalSince1970: 100))
+        book.setStatus(.inProgress, on: Date(timeIntervalSince1970: 200))
+        #expect(book.finishedAt == nil)
+        book.setStatus(.finished, on: Date(timeIntervalSince1970: 300))
+        #expect(book.finishedAt == Date(timeIntervalSince1970: 300))
+    }
+
     @Test func liveShowsOnlyHavePendingAndSeen() {
         #expect(MediaKind.theater.statuses == [.pending, .finished])
         #expect(WatchStatus.pending.title(for: .musical) == "Quiero ir")

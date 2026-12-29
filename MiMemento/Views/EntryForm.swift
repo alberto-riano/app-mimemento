@@ -9,13 +9,12 @@ struct EntryForm: View {
     var body: some View {
         Section {
             EntryHeader(entry: entry)
+                .task(id: entry.externalID) { await Recommendations.loadPublicRating(entry) }
             if entry.kind == .book { CoverPickerButton(entry: entry) }
             if entry.kind == .movie || entry.kind == .series {
                 if let rating = entry.publicRating {
                     LabeledContent("Nota en TMDB") { Text(Format.score(rating)).monospacedDigit() }
                 }
-                FilmaffinityLink(title: entry.title)
-                    .task(id: entry.externalID) { await Recommendations.loadPublicRating(entry) }
             }
         }
 
@@ -188,6 +187,10 @@ struct EntryHeader: View {
                 if let facts {
                     Text(facts).font(.caption).foregroundStyle(.secondary)
                 }
+            }
+            if entry.kind == .movie || entry.kind == .series {
+                Spacer(minLength: 0)
+                FilmaffinityLink(title: entry.title)
             }
         }
         .padding(.vertical, 4)

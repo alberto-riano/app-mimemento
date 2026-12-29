@@ -22,8 +22,12 @@ struct ReadingTimeline: View {
                 Button { editing = .start } label: {
                     CalendarLeaf(date: period?.start, caption: "Empezado", placeholder: "plus", color: color)
                 }
-                track(period)
-                endLeaf(period)
+                if entry.status == .inProgress {
+                    ongoing(period)
+                } else {
+                    track(period)
+                    endLeaf(period)
+                }
             }
             .buttonStyle(.plain)
 
@@ -38,6 +42,21 @@ struct ReadingTimeline: View {
         }
         .padding(.vertical, 6)
         .sheet(item: $editing) { PeriodDateEditor(entry: entry, edge: $0) }
+    }
+
+    /// Sin terminar no hay segunda hoja: solo los días que lleva.
+    private func ongoing(_ period: ReadingPeriod?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let days = period?.days() {
+                Text(days == 1 ? "Empezado hoy" : "Llevas \(days) días").font(.headline).monospacedDigit()
+                Text("La fecha de fin se pone al terminar.").font(.subheadline).foregroundStyle(.secondary)
+            } else {
+                Text("¿Cuándo empezaste?").font(.headline)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, 8)
+        .padding(.top, 14)
     }
 
     private func track(_ period: ReadingPeriod?) -> some View {
@@ -62,9 +81,7 @@ struct ReadingTimeline: View {
             Button { editing = .end } label: {
                 CalendarLeaf(date: period?.end, caption: "Terminado", placeholder: "plus", color: color)
             }
-        case .inProgress:
-            CalendarLeaf(date: .now, caption: "Hoy", placeholder: "", color: color.opacity(0.45))
-        case .pending, .abandoned:
+        case .pending, .inProgress, .abandoned:
             CalendarLeaf(date: nil, caption: "Sin terminar", placeholder: "xmark", color: color)
         }
     }

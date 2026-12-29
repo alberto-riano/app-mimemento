@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Dónde se puede ver una película o una serie en España. Los datos son de JustWatch y llegan a través de TMDB, que exige citar la fuente.
+/// Dónde se puede ver una película o una serie en España. Los datos son de JustWatch y llegan a través de TMDB, que exige citar la fuente: está en Ajustes > Acerca de.
 struct WatchOptions: Equatable, Sendable {
     struct Provider: Identifiable, Equatable, Sendable {
         let id: Int
@@ -13,12 +13,9 @@ struct WatchOptions: Equatable, Sendable {
     let included: [Provider]
     /// Alquiler o compra.
     let paid: [Provider]
-    /// Página de TMDB con los enlaces a cada plataforma.
-    let link: URL?
 
     private struct Response: Decodable {
         struct Country: Decodable {
-            let link: String?
             let flatrate: [Item]?
             let free: [Item]?
             let ads: [Item]?
@@ -38,7 +35,7 @@ struct WatchOptions: Equatable, Sendable {
         let included = unique([options.flatrate, options.free, options.ads])
         let paid = unique([options.rent, options.buy])
         guard !included.isEmpty || !paid.isEmpty else { return nil }
-        return WatchOptions(included: included, paid: paid, link: options.link.flatMap(URL.init(string:)))
+        return WatchOptions(included: included, paid: paid)
     }
 
     /// Junta las listas sin repetir plataformas ni sus variantes («Netflix Standard with Ads», «HBO Max Amazon Channel»).

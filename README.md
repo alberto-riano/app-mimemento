@@ -29,8 +29,8 @@ Compila, firma y sube la app. La primera vez hay que crear la app en App Store C
 
 - **Libros** y **Pelis y series**: dos pestañas separadas (el teatro y los musicales van con las pelis), en secciones En curso, Pendientes, Terminados y Abandonados. Se busca por título, autor, sala o género y se ordena por fecha, nota o título. En la lista, deslizando a la derecha se marca como visto o leído. Encima, los años y los meses filtran lo terminado en esas fechas.
 - **Estantes**: con el botón de los estantes, los libros se ven de canto, con el grosor según las páginas y el color de la portada, y las pelis y series como cajas de DVD, según los minutos o las temporadas. Al tocar uno sale del estante, gira y enseña la portada, tu nota y cuándo lo leíste o viste. Al pasar el dedo de lado por los lomos, van asomando.
-- **Recomendadas**: las pelis y series que te recomiendan, con quién fue y en qué plataformas están. Se ordenan por la nota media de TMDB, y un enlace abre el título en Filmaffinity.
-- **Dónde verla**: en la ficha de una peli o serie, las plataformas de España donde está incluida y donde se alquila o se compra. Son datos de JustWatch que llegan por TMDB, y hay que citar la fuente.
+- **Recomendadas**: las pelis y series que te recomiendan, con quién fue y en qué plataformas están. Se ordenan por la nota media de TMDB, y el icono de la película abre el título en Filmaffinity.
+- **Dónde verla**: en la ficha de una peli o serie, las plataformas de España donde está incluida y donde se alquila o se compra. Son datos de JustWatch que llegan por TMDB, y hay que citar la fuente: está en Ajustes > Acerca de.
 - **Añadir**: con el botón + eliges el tipo, buscas en el catálogo y completas estado, nota y reseña antes de guardarla. Si no aparece, se puede añadir a mano.
 - **Ficha**: de cuándo a cuándo lo leíste en un calendario (se toca para cambiar la fecha), estado, nota, favorita, por dónde vas (página o temporada), fechas, reseña y la ficha editable.
 - **Estadísticas**: por separado para libros y para pelis y series, lo terminado por año, por mes y tipo, el reparto de notas y lo mejor puntuado.

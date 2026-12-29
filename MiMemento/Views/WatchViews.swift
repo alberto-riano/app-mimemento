@@ -16,8 +16,6 @@ struct WatchSection: View {
                 }
             } header: {
                 Text("Dónde verla")
-            } footer: {
-                Text("Datos de JustWatch, para España.")
             }
             .task(id: WatchGuide.key(entry)) { await guide.load(entry) }
         }
@@ -25,26 +23,24 @@ struct WatchSection: View {
 
     @ViewBuilder
     private func content(_ options: WatchOptions) -> some View {
-        ForEach(options.included) { provider in
-            HStack(spacing: 12) {
-                ProviderLogo(provider: provider, size: 34)
-                Text(provider.name)
-            }
-        }
+        if !options.included.isEmpty { logos(options.included) }
         if !options.paid.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 Text(options.included.isEmpty ? "Solo en alquiler o compra" : "También en alquiler o compra")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
-                        ForEach(options.paid) { ProviderLogo(provider: $0, size: 34) }
-                    }
-                }
-                .scrollIndicators(.hidden)
+                logos(options.paid)
             }
         }
-        if let link = options.link { Link("Ver enlaces", destination: link) }
+    }
+
+    private func logos(_ providers: [WatchOptions.Provider]) -> some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 10) {
+                ForEach(providers) { ProviderLogo(provider: $0, size: 40) }
+            }
+        }
+        .scrollIndicators(.hidden)
     }
 }
 

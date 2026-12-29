@@ -77,7 +77,7 @@ struct ShelfRow: Identifiable, Equatable {
 }
 
 /// Color de un lomo, en sRGB de 0 a 1.
-struct SpineColor: Equatable, Sendable {
+struct SpineColor: Equatable, Codable, Sendable {
     var red: Double
     var green: Double
     var blue: Double

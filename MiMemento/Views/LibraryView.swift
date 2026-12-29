@@ -57,7 +57,7 @@ struct LibraryView: View {
                     }
                 }
             }
-            .topBar {
+            .topBar(background: showsShelf ? AnyShapeStyle(Theme.shelfBack) : AnyShapeStyle(.bar)) {
                 VStack(spacing: 8) {
                     if section.filters.count > 1 {
                         Picker("Tipo", selection: $filter) {

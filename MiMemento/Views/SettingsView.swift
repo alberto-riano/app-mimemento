@@ -59,7 +59,7 @@ struct SettingsView: View {
                         .accessibilityLabel("MiMemento")
                     LabeledContent("Versión", value: version)
                     LabeledContent("Obras en la biblioteca", value: "\(entries.count)")
-                    Text("Esta app usa la API de TMDB, pero TMDB no la avala ni la certifica. Datos de libros de Open Library y portadas de Apple Books.")
+                    Text("Esta app usa la API de TMDB, pero TMDB no la avala ni la certifica. Las plataformas donde ver cada título son datos de JustWatch. Datos de libros de Open Library y portadas de Apple Books.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }

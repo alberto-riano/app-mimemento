@@ -4,7 +4,7 @@ import SwiftUI
 /// Al pasar el dedo de lado por los lomos, van asomando.
 struct BookshelfView: View {
     let sections: [(status: WatchStatus, entries: [Entry])]
-    @State private var palette = CoverPalette()
+    private let palette = CoverPalette.shared
     @State private var frames = SpineFrames()
     @State private var swipe = SpineSwipe()
     @State private var selectedID: UUID?
@@ -50,6 +50,13 @@ struct BookshelfView: View {
             .coordinateSpace(.named(Self.space))
         }
         .background { Theme.shelfBack.ignoresSafeArea() }
+        // Los colores de los estantes de más abajo, para que ya estén al llegar.
+        .task {
+            for entry in sections.flatMap(\.entries) {
+                guard !Task.isCancelled else { return }
+                await palette.load(entry.coverURL)
+            }
+        }
         .sensoryFeedback(.impact(weight: .light), trigger: selectedID)
         .onChange(of: selected == nil) { _, isGone in
             // El libro abierto se ha borrado o ya no entra en la búsqueda.
@@ -87,16 +94,19 @@ struct BookshelfView: View {
     }
 
     private func spine(_ book: SpineBook) -> some View {
-        let color = palette.color(for: book)
+        let isReady = palette.isReady(book)
         return Button {
             // Soltar el dedo tras recorrer los lomos no abre ninguno.
             if selectedID == nil, swipe.finger == nil { selectedID = book.id }
         } label: {
-            SpineFace(book: book, color: color).animation(.easeIn(duration: 0.3), value: color)
+            SpineFace(book: book, color: palette.color(for: book))
         }
         .buttonStyle(.plain)
         .modifier(SpineLift(swipe: swipe) { frames.byID[book.id] })
         .opacity(selectedID == book.id ? 0 : 1)
+        // El lomo no se enseña hasta saber su color, para que no cambie a la vista.
+        .opacity(isReady ? 1 : 0)
+        .animation(.easeIn(duration: 0.2), value: isReady)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { frames.byID[book.id] = $0 }
         .onDisappear { frames.byID[book.id] = nil }
         .task(id: book.coverURL) { await palette.load(book.coverURL) }
@@ -131,6 +141,7 @@ private struct OpenBookView: View {
     let onClose: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.topBarHeight) private var topBarHeight
     @State private var stage = Stage.shelved
     @State private var isClosing = false
     @State private var image: UIImage?
@@ -148,7 +159,7 @@ private struct OpenBookView: View {
     var body: some View {
         GeometryReader { proxy in
             // Debajo de la portada queda sitio para el título, la nota, las fechas y los botones.
-            let coverArea = proxy.size.height - Self.captionHeight
+            let coverArea = proxy.size.height - topBarHeight - Self.captionHeight
             let coverHeight = max(min(coverArea - 24, proxy.size.width * 0.62 * 1.5), 1)
             let coverSize = CGSize(width: coverHeight / 1.5, height: coverHeight)
             let scale = coverHeight / book.height
@@ -173,7 +184,7 @@ private struct OpenBookView: View {
                 caption
                     .padding(.horizontal, 24)
                     .frame(width: proxy.size.width, height: Self.captionHeight, alignment: .top)
-                    .position(x: proxy.size.width / 2, y: coverArea + Self.captionHeight / 2)
+                    .position(x: proxy.size.width / 2, y: topBarHeight + coverArea + Self.captionHeight / 2)
                     .opacity(isOpen ? 1 : 0)
                     .disabled(!isOpen)
             }
@@ -236,7 +247,7 @@ private struct OpenBookView: View {
     }
 
     private func placement(in size: CGSize, coverSize: CGSize, scale: CGFloat) -> Placement {
-        let centered = Placement(hinge: CGPoint(x: (size.width - coverSize.width) / 2, y: size.height / 2), scale: 1)
+        let centered = Placement(hinge: CGPoint(x: (size.width - coverSize.width) / 2, y: topBarHeight + size.height / 2), scale: 1)
         guard let origin, !reduceMotion else { return centered }
         switch stage {
         case .shelved: return Placement(hinge: CGPoint(x: origin.maxX, y: origin.midY), scale: 1 / scale)

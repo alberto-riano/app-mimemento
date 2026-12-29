@@ -148,13 +148,48 @@ extension LabelStyle where Self == CompactLabelStyle {
 }
 
 extension View {
-    /// Barra fija bajo el título, para los selectores. Desde iOS 26 un fondo propio taparía el título grande, así que lo pone el sistema.
-    @ViewBuilder
-    func topBar(@ViewBuilder content: () -> some View) -> some View {
-        if #available(iOS 26, *) {
-            safeAreaBar(edge: .top, content: content)
-        } else {
-            safeAreaInset(edge: .top) { content().background(.bar) }
-        }
+    /// Barra fija bajo el título, para los selectores. `background` es su fondo cuando pasa contenido por debajo.
+    func topBar(background: some ShapeStyle = .bar, @ViewBuilder content: () -> some View) -> some View {
+        modifier(TopBar(bar: content(), background: AnyShapeStyle(background)))
     }
+}
+
+/// Pone la barra encima del contenido y le deja sitio con un margen fijo. Con `safeAreaBar` o `safeAreaInset`, el título grande
+/// y la barra se recolocan uno a otro en cada fotograma del scroll, y la pantalla tiembla.
+private struct TopBar<Bar: View>: ViewModifier {
+    let bar: Bar
+    let background: AnyShapeStyle
+    @State private var height: CGFloat = 0
+    @State private var isScrolled = false
+
+    func body(content: Content) -> some View {
+        content
+            .contentMargins(.top, height, for: .scrollContent)
+            .environment(\.topBarHeight, height)
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 4 } action: { isScrolled = $1 }
+            .overlay(alignment: .top) {
+                bar
+                    .frame(maxWidth: .infinity)
+                    .background {
+                        // Solo con contenido debajo: en reposo la barra va sobre el fondo de la pantalla.
+                        Rectangle().fill(background).ignoresSafeArea(edges: .top)
+                            .opacity(isScrolled ? 1 : 0)
+                            .animation(.easeOut(duration: 0.15), value: isScrolled)
+                    }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            }
+    }
+}
+
+extension EnvironmentValues {
+    /// Lo que tapa por arriba la barra de `topBar`.
+    var topBarHeight: CGFloat {
+        get { self[TopBarHeightKey.self] }
+        set { self[TopBarHeightKey.self] = newValue }
+    }
+}
+
+// A mano: la macro `@Entry` choca con el modelo `Entry`.
+private struct TopBarHeightKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
 }

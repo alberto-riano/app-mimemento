@@ -200,7 +200,7 @@ final class Entry {
         set { setStatus(newValue) }
     }
 
-    /// Cambia el estado y apunta las fechas que faltan: empezar al pasar a «en curso», terminar al pasar a «visto».
+    /// Cambia el estado y apunta las fechas que faltan: empezar al pasar a «en curso», que aún no tiene final, y terminar al pasar a «visto».
     func setStatus(_ newValue: WatchStatus, on date: Date = .now) {
         statusRaw = newValue.rawValue
         switch newValue {
@@ -208,6 +208,8 @@ final class Entry {
             break
         case .inProgress:
             if startedAt == nil { startedAt = date }
+            // Si se vuelve a empezar, el final se apuntará al terminar otra vez.
+            finishedAt = nil
         case .finished:
             if finishedAt == nil { finishedAt = date }
             if startedAt == nil, !kind.isLive, kind != .movie { startedAt = date }
