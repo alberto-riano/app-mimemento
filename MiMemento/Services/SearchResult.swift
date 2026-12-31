@@ -50,8 +50,8 @@ enum CatalogError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .missingTMDBKey: "Falta la clave de TMDB. Añádela en Ajustes para buscar películas y series."
-        case .badResponse(401): "TMDB no acepta la clave. Revísala en Ajustes."
+        case .missingTMDBKey: "Falta la clave de TMDB. Añádela en Estadísticas > Ajustes para buscar películas y series."
+        case .badResponse(401): "TMDB no acepta la clave. Revísala en Estadísticas > Ajustes."
         case .badResponse(let code): "El catálogo respondió con un error (\(code)). Prueba otra vez en un rato."
         }
     }

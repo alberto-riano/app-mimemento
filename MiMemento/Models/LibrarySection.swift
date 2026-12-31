@@ -37,7 +37,7 @@ enum LibrarySection: String, CaseIterable, Identifiable {
 
     var emptyHint: String {
         switch self {
-        case .books: "Añade uno con el botón + o importa tu biblioteca de Goodreads en Ajustes."
+        case .books: "Añade uno con el botón + o importa tu biblioteca de Goodreads en Estadísticas > Ajustes."
         case .screen: "Añade películas, series u obras de teatro con el botón +."
         }
     }

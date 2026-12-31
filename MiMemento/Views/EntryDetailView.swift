@@ -11,6 +11,7 @@ struct EntryDetailView: View {
     var body: some View {
         Form {
             EntryForm(entry: entry, showsTimeline: true)
+            PairSection(entry: entry)
             Section {
                 Button("Eliminar de la biblioteca", role: .destructive) { confirmsDelete = true }
             }

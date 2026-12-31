@@ -5,6 +5,7 @@ import SwiftUI
 struct StatsView: View {
     @Query private var allEntries: [Entry]
     @State private var section = LibrarySection.books
+    @State private var showsSettings = false
     @State private var year: Int? = Calendar.current.component(.year, from: .now)
 
     private var entries: [Entry] { allEntries.filter { section.kinds.contains($0.kind) } }
@@ -51,6 +52,9 @@ struct StatsView: View {
             .navigationTitle("Estadísticas")
             .navigationDestination(for: Entry.self) { EntryDetailView(entry: $0) }
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Ajustes", systemImage: "gearshape") { showsSettings = true }
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Menu(year.map(String.init) ?? "Siempre", systemImage: "calendar") {
                         Picker("Año", selection: $year) {
@@ -60,6 +64,7 @@ struct StatsView: View {
                     }
                 }
             }
+            .sheet(isPresented: $showsSettings) { SettingsView() }
         }
     }
 

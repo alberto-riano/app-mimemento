@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
     @Query private var entries: [Entry]
     @AppStorage(AppSettings.tmdbKeyDefaultsKey) private var tmdbKey = ""
     @State private var exportDocument: BackupDocument?
@@ -64,6 +65,9 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Ajustes")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Listo") { dismiss() } }
+            }
             .fileExporter(
                 isPresented: Binding { exportDocument != nil } set: { if !$0 { exportDocument = nil } },
                 document: exportDocument,

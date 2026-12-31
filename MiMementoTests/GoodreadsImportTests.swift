@@ -15,7 +15,7 @@ struct GoodreadsImportTests {
     ].joined(separator: "\r\n")
 
     private func emptyContainer() throws -> ModelContainer {
-        try ModelContainer(for: AppDatabase.schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        try AppDatabase.inMemory()
     }
 
     @Test func readsTheExport() throws {

@@ -16,7 +16,7 @@ enum BookMatch {
     }
 
     /// El subtítulo va tras dos puntos o tras un punto: «Sapiens. De animales a dioses». El de «Dr. Jekyll» no cuenta.
-    private static func titleKey(_ title: String) -> String {
+    static func titleKey(_ title: String) -> String {
         let main = title.replacingOccurrences(of: #"\([^()]*\)|\[[^\[\]]*\]"#, with: "", options: .regularExpression)
             .replacingOccurrences(of: #"(\w{4,})\.\s.*"#, with: "$1", options: .regularExpression)
             .split(separator: ":").first.map(String.init) ?? ""

@@ -10,9 +10,10 @@
 		B10000000000000000000004 = {isa = PBXFileSystemSynchronizedRootGroup; path = MiMementoTests; sourceTree = "<group>"; };
 		B10000000000000000000005 = {isa = PBXGroup; children = (B10000000000000000000003, B10000000000000000000004, B1000000000000000000000C, B10000000000000000000006); sourceTree = "<group>"; };
 		B10000000000000000000006 = {isa = PBXGroup; children = (B10000000000000000000001, B10000000000000000000002); name = Products; sourceTree = "<group>"; };
-		B1000000000000000000000C = {isa = PBXGroup; children = (B1000000000000000000000D, B1000000000000000000000E); path = Config; sourceTree = "<group>"; };
+		B1000000000000000000000C = {isa = PBXGroup; children = (B1000000000000000000000D, B1000000000000000000000E, B1000000000000000000000F); path = Config; sourceTree = "<group>"; };
 		B1000000000000000000000D = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = MiMemento.xcconfig; sourceTree = "<group>"; };
 		B1000000000000000000000E = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "MiMemento-Info.plist"; sourceTree = "<group>"; };
+		B1000000000000000000000F = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MiMemento.entitlements; sourceTree = "<group>"; };
 		B10000000000000000000010 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		B10000000000000000000011 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		B10000000000000000000012 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
@@ -30,6 +31,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/MiMemento.entitlements;
 				INFOPLIST_FILE = "Config/MiMemento-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = MiMemento;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
@@ -47,6 +49,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/MiMemento.entitlements;
 				INFOPLIST_FILE = "Config/MiMemento-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = MiMemento;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;

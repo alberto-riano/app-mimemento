@@ -6,15 +6,21 @@ enum AppDatabase {
 
     @MainActor static let shared: ModelContainer = {
         do {
-            return try ModelContainer(for: schema)
+            // Con el permiso de iCloud del modo pareja, SwiftData intentaría subir la biblioteca por su cuenta y no podría abrirla.
+            // La biblioteca se queda en el iPhone, en el mismo archivo de siempre.
+            return try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, cloudKitDatabase: .none))
         } catch {
             fatalError("No se pudo abrir la base de datos: \(error)")
         }
     }()
 
+    static func inMemory() throws -> ModelContainer {
+        try ModelContainer(for: schema, configurations: ModelConfiguration(UUID().uuidString, schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+    }
+
     /// Base de datos en memoria con unos ejemplos, para las vistas previas de Xcode.
     @MainActor static let preview: ModelContainer = {
-        let container = try! ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let container = try! inMemory()
         for entry in Entry.samples { container.mainContext.insert(entry) }
         return container
     }()

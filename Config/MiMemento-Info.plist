@@ -18,5 +18,12 @@
 	<!-- Para «Guardar imagen» al compartir el resumen del año: sin este texto, iOS cierra la app. -->
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Para guardar en Fotos la imagen con el resumen de tu año.</string>
+	<!-- Modo pareja: abrir la app al tocar una invitación y enterarse de los cambios del otro. -->
+	<key>CKSharingSupported</key>
+	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 </dict>
 </plist>

@@ -136,7 +136,7 @@ struct StatsTests {
 @MainActor
 struct BackupTests {
     @Test func roundTripsWithoutDuplicates() throws {
-        let container = try ModelContainer(for: AppDatabase.schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let container = try AppDatabase.inMemory()
         let context = container.mainContext
         let show = Entry(kind: .musical, title: "El Rey León", status: .finished)
         show.venue = "Teatro Lope de Vega"
@@ -148,7 +148,7 @@ struct BackupTests {
         let backup = try Backup.decode(data)
         #expect(try backup.restore(into: context) == 0)
 
-        let other = try ModelContainer(for: AppDatabase.schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let other = try AppDatabase.inMemory()
         #expect(try backup.restore(into: other.mainContext) == 1)
         let restored = try #require(try other.mainContext.fetch(FetchDescriptor<Entry>()).first)
         #expect(restored.id == show.id)
