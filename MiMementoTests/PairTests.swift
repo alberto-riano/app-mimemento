@@ -433,6 +433,16 @@ struct PairLinkTests {
         #expect(PairInvitation(text) == nil)
     }
 
+    @Test func theSessionIsKeptInTheKeychain() {
+        let storage = AccountStorage.device, before = storage.loadToken()
+        storage.saveToken("primera")
+        storage.saveToken("segunda")
+        #expect(storage.loadToken() == "segunda")
+        storage.saveToken(nil)
+        #expect(storage.loadToken() == nil)
+        storage.saveToken(before)
+    }
+
     /// Contra el servidor de verdad, en el Mac. Se lanza con `server/test/app.sh`.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["MIMEMENTO_E2E"] != nil))
     func realServer() async throws {

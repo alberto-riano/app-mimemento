@@ -65,7 +65,7 @@ struct AccountView: View {
     private var partner: some View {
         if let state = pair.state {
             Section {
-                LabeledContent("Vinculado con", value: pair.partnerName)
+                LabeledContent("Tu pareja", value: pair.partnerName)
                 Toggle("Compartir mis libros", systemImage: "book", isOn: Binding { state.sharesBooks } set: { pair.setSharesBooks($0) })
                     .disabled(state.isLoading)
                 Button("Desvincular", role: .destructive) { confirmsUnlink = true }
@@ -251,7 +251,7 @@ struct JoinPairView: View {
     var body: some View {
         Form {
             if pair.state != nil, !isWorking {
-                Section { Text("Ya estás vinculado con \(pair.partnerName). Para aceptar otra invitación, desvincúlate antes en Ajustes > Cuenta y pareja.") }
+                Section { Text("Ya compartes «Nosotros» con \(pair.partnerName). Para aceptar otra invitación, desvincúlate antes en Ajustes > Cuenta y pareja.") }
             } else if !account.isSignedIn {
                 SignInSection(reason: "Te han invitado a compartir «Nosotros»: pendientes juntos, lo que veáis juntos y los libros que tenéis en común. Entra con tu cuenta de Apple para aceptar.")
             } else if let inviter {

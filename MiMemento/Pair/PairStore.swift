@@ -94,7 +94,7 @@ final class PairStore {
         state = PairState(role: pair.role, pairID: pair.id)
         save()
         if announce, pair.role == .owner {
-            message = "Ya estás vinculado con \(partnerName). Tenéis una pestaña nueva: «Nosotros»."
+            message = "\(partnerName) ha aceptado tu invitación. Tenéis una pestaña nueva: «Nosotros»."
         }
     }
 
