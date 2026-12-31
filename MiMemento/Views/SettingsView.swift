@@ -5,6 +5,8 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(AccountStore.self) private var account
+    @Environment(PairStore.self) private var pair
     @Query private var entries: [Entry]
     @AppStorage(AppSettings.tmdbKeyDefaultsKey) private var tmdbKey = ""
     @State private var exportDocument: BackupDocument?
@@ -14,6 +16,14 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    NavigationLink { AccountView() } label: {
+                        LabeledContent { Text(accountStatus) } label: { Label("Cuenta y pareja", systemImage: "person.2") }
+                    }
+                } footer: {
+                    Text("Opcional: para compartir pendientes y lecturas con tu pareja.")
+                }
+
                 Section {
                     SecureField("API Key o token de lectura", text: $tmdbKey)
                         .textInputAutocapitalization(.never)
@@ -83,6 +93,11 @@ struct SettingsView: View {
         }
     }
 
+    private var accountStatus: String {
+        if pair.state != nil { return "Con \(pair.partnerName)" }
+        return account.isSignedIn ? account.name : "Sin cuenta"
+    }
+
     private var keyStatus: String {
         if !tmdbKey.trimmingCharacters(in: .whitespaces).isEmpty { return "Escrita aquí" }
         return AppSettings.bundledTMDBKey.isEmpty ? "Sin clave" : "Incluida en la app"
@@ -132,5 +147,5 @@ struct BackupDocument: FileDocument {
 }
 
 #Preview {
-    SettingsView().modelContainer(AppDatabase.preview)
+    SettingsView().environment(AccountStore.shared).environment(PairStore.preview).modelContainer(AppDatabase.preview)
 }

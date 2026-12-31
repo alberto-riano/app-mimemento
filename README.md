@@ -1,6 +1,6 @@
 # MiMemento
 
-App de iPhone para uso propio que lleva la cuenta de las películas, series, libros y obras de teatro o musicales: qué tienes pendiente, qué estás viendo o leyendo, qué has terminado, tu nota del 1 al 10 y tu reseña. Una mezcla de Filmaffinity y Goodreads. SwiftUI, SwiftData y Swift Charts, sin dependencias externas. La biblioteca se guarda solo en el iPhone; lo que se comparte en «Nosotros» va por iCloud.
+App de iPhone para uso propio que lleva la cuenta de las películas, series, libros y obras de teatro o musicales: qué tienes pendiente, qué estás viendo o leyendo, qué has terminado, tu nota del 1 al 10 y tu reseña. Una mezcla de Filmaffinity y Goodreads. SwiftUI, SwiftData y Swift Charts, sin dependencias externas. La biblioteca se guarda solo en el iPhone. La cuenta es opcional y sirve para vincularte con tu pareja: lo que compartís en «Nosotros» va por un servidor propio, en `server/`.
 
 ## Clave de TMDB
 
@@ -37,7 +37,8 @@ Compila, firma y sube la app. La primera vez hay que crear la app en App Store C
 - **Estadísticas**: por separado para libros y para pelis y series, lo terminado por año, por mes y tipo, el reparto de notas y lo mejor puntuado.
 - **Resumen del año**: en Estadísticas, con un año elegido. Junta lo mejor puntuado, algunas curiosidades y lo terminado mes a mes, de todo o solo de libros o de pelis y series, y prepara una imagen vertical con las portadas para compartir.
 - **Portadas de los libros**: se buscan por título y autor en Apple Books España, que tiene las de la editorial. Si no están, en Open Library, descartando las imágenes que no parecen portadas (capturas de pantalla). Con «Cambiar portada», en la ficha, se elige otra a mano.
-- **Nosotros**: un espacio para dos, con invitación por enlace. Tiene una lista de pendientes común, «La vimos juntos» (se apunta en las dos bibliotecas y cada uno pone su nota) y los libros: qué está leyendo el otro y, cuando lo habéis acabado los dos, las dos notas. Cada uno sigue con su biblioteca. Las reseñas, las fechas, los pendientes y los abandonados no se comparten.
+- **Nosotros**: una pestaña que solo aparece con una pareja vinculada. Tiene una lista de pendientes común, «La vimos juntos» (se apunta en las dos bibliotecas y cada uno pone su nota) y los libros: qué está leyendo el otro y, cuando lo habéis acabado los dos, las dos notas. Cada uno sigue con su biblioteca. Las reseñas, las fechas, los pendientes y los abandonados no se comparten.
+- **Cuenta y pareja**: en Ajustes. Se entra con Apple, y a la pareja se la invita con un enlace o un código de 8 caracteres. Desvincular borra «Nosotros» para los dos y deja las bibliotecas como están. También se puede cerrar sesión o eliminar la cuenta.
 - **Ajustes**: en el engranaje de Estadísticas.
 - **Importar de Goodreads**: en Ajustes. Abre la exportación de Goodreads dentro de la app y recoge el CSV al tocar su enlace; también se puede hacer pegando el CSV de <https://www.goodreads.com/review/import> (el archivo con Compartir > Copiar, su contenido, o la tabla copiada de Numbers o Excel) o eligiendo el archivo. Trae estado, nota (las estrellas por dos), reseña, páginas y fechas, y busca las portadas. Repetirla no duplica libros.
 - **Copia de seguridad**: en Ajustes se exporta toda la biblioteca a un JSON y se importa sin duplicar.
@@ -45,22 +46,26 @@ Compila, firma y sube la app. La primera vez hay que crear la app en App Store C
 
 Las obras guardan el tipo y el estado como texto, así que se pueden añadir tipos nuevos (conciertos, videojuegos…) sin migrar la base de datos.
 
-## iCloud para «Nosotros»
+## Servidor
 
-SwiftData no comparte entre cuentas de iCloud distintas, así que `MiMemento/Pair` usa CloudKit directamente: una zona en el iCloud de quien crea el espacio, un `CKShare` con enlaces de un solo uso y `CKSyncEngine`. La copia local está en `Nosotros.json`, aparte de la biblioteca. La biblioteca lleva `cloudKitDatabase: .none` a propósito: con el permiso de iCloud, SwiftData intentaría subirla y la app no abriría.
+Está en <https://mimemento.trackaria.com>, en la EC2 de trackaria.com, que también sirve otras webs. Es Node 22 sin dependencias, con SQLite, detrás de nginx.
 
-Hay que prepararlo una vez, antes de la primera versión de TestFlight:
+- **Desplegar**: `server/deploy.sh`. Pasa los tests, hace una copia de los datos, sube el código y, si no arranca, vuelve a la versión anterior. Usa la clave `trackaria.pem` de la carpeta `trackaria`; se puede cambiar con `KEY=…`.
+- **En la máquina**: código en `/opt/mimemento`, datos en `/var/lib/mimemento`, nginx en `/etc/nginx/conf.d/mimemento.conf`, y servicios `mimemento` y `mimemento-backup.timer`. Los registros se ven con `journalctl -u mimemento`.
+- **Copias**: una al día en `/var/lib/mimemento/backups`, y se guardan 14. Están en el mismo disco. Para recuperar una: parar `mimemento`, borrar `mimemento.sqlite-wal` y `-shm`, descomprimir la copia sobre `mimemento.sqlite`, ponerla a nombre de `mimemento` y arrancar.
+- **Ajustes privados**, fuera de git, en `/etc/mimemento/env`:
+  - `CONTACT_EMAIL`: el correo que sale en la política de privacidad.
+  - `APPLE_KEY_ID` y `APPLE_KEY_FILE`: la clave de «Sign in with Apple» (.p8) para revocar el permiso al eliminar una cuenta. Apple lo exige para publicar en la App Store. Sin ella se puede entrar y eliminar la cuenta igualmente.
 
-1. En Xcode, target **MiMemento > Signing & Capabilities > iCloud**, comprobar que está marcado el contenedor `iCloud.com.albertoriano.mimemento` (si sale en rojo, crearlo con **+**) y que no hay errores de firma.
-2. Ejecutar la app desde Xcode en un simulador o iPhone con iCloud iniciado y tocar **Nosotros > Crear nuestro espacio**. Eso crea el tipo de registro `PairRecord` en el entorno de desarrollo.
-3. En [CloudKit Console](https://icloud.developer.apple.com), en ese contenedor, **Deploy Schema Changes** para pasarlo a producción, que es el entorno que usa TestFlight.
-
-Desarrollo y producción no comparten datos: el espacio creado desde Xcode no sale en TestFlight.
+El servidor guarda la cuenta (el identificador que da Apple y el nombre), las parejas y lo que comparten. No mira dentro de cada elemento: comprueba de quién es, y en la lista común gana el último cambio. En la app, `MiMemento/Account` habla con él y `MiMemento/Pair` guarda la copia local en `Nosotros.json`, aparte de la biblioteca. Las cuentas no dependen de las parejas, así que seguir a gente se puede añadir con otra tabla.
 
 ## Tests
 
 ```bash
 xcodebuild test -project MiMemento.xcodeproj -scheme MiMemento -destination 'platform=iOS Simulator,name=iPhone 17'
+cd server && npm test
 ```
+
+Con `server/test/app.sh` delante de `xcodebuild test`, la app se prueba también contra el servidor, en marcha en el Mac con dos cuentas de prueba.
 
 Esta app usa la API de TMDB, pero TMDB no la avala ni la certifica.

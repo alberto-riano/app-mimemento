@@ -29,7 +29,7 @@ struct SharedTitleView: View {
                     watched(title, on: watchedAt, mine: mine, theirs: state.score(of: state.role.other, titleID: id))
                 } else {
                     if let card { WatchSection(entry: card) }
-                    if pair.hasPartner { watchForm(title) }
+                    watchForm(title)
                 }
                 Section {
                     if title.watchedAt != nil {
@@ -101,7 +101,7 @@ extension MediaKind {
     var togetherTitle: String { isLive ? "Lo vimos juntos" : "La vimos juntos" }
 }
 
-/// En la ficha de tu biblioteca: qué tiene que ver con «Nosotros». Sin espacio creado no sale.
+/// En la ficha de tu biblioteca: qué tiene que ver con «Nosotros». Sin pareja vinculada no sale.
 struct PairSection: View {
     let entry: Entry
     @Environment(PairStore.self) private var pair: PairStore?
@@ -145,10 +145,8 @@ struct PairSection: View {
             } else if entry.status != .finished {
                 Button("Añadir a pendientes juntos", systemImage: "bookmark") { withAnimation { pair.add(entry) } }
             }
-            if pair.hasPartner {
-                Button(entry.kind.togetherTitle, systemImage: "checkmark.circle") {
-                    withAnimation { pair.markWatched(entry, on: entry.finishedAt ?? .now) }
-                }
+            Button(entry.kind.togetherTitle, systemImage: "checkmark.circle") {
+                withAnimation { pair.markWatched(entry, on: entry.finishedAt ?? .now) }
             }
         }
     }

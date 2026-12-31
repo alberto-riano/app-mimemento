@@ -1,6 +1,6 @@
 import Foundation
 
-/// Los dos del espacio «Nosotros»: quien lo crea y quien acepta la invitación.
+/// Los dos del espacio «Nosotros»: quien invita y quien acepta la invitación.
 enum PairRole: String, Codable, Sendable {
     case owner, guest
 
@@ -43,7 +43,7 @@ struct SharedTitle: Codable, Hashable, Identifiable, Sendable {
         year = entry.year
         creator = entry.creator
         genres = entry.genres
-        synopsis = entry.synopsis
+        synopsis = String(entry.synopsis.prefix(2000))
         coverURL = entry.coverURL
         externalSource = entry.externalSource
         externalID = entry.externalID
@@ -96,7 +96,7 @@ struct SharedReading: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
-/// Lo que viaja por iCloud. Cada caso es un registro con su nombre.
+/// Lo que se comparte. Cada caso es un registro con su nombre.
 enum PairItem: Codable, Equatable, Sendable {
     case member(PairRole, name: String, sharesBooks: Bool)
     case title(SharedTitle)
@@ -115,6 +115,11 @@ enum PairItem: Codable, Equatable, Sendable {
 
     static func titleName(_ id: String) -> String { "title.\(id)" }
     static func scoreName(_ role: PairRole, _ titleID: String) -> String { "score.\(role.rawValue).\(titleID)" }
+
+    /// Para que gane lo último en la lista, que es de los dos. Lo de cada uno solo lo cambia su dueño.
+    var stamp: Int {
+        if case .title(let title) = self { Int(title.updatedAt.timeIntervalSince1970 * 1000) } else { 0 }
+    }
 
     /// De quién es. Las obras de la lista son de los dos.
     var author: PairRole? {

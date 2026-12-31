@@ -18,12 +18,17 @@
 	<!-- Para «Guardar imagen» al compartir el resumen del año: sin este texto, iOS cierra la app. -->
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Para guardar en Fotos la imagen con el resumen de tu año.</string>
-	<!-- Modo pareja: abrir la app al tocar una invitación y enterarse de los cambios del otro. -->
-	<key>CKSharingSupported</key>
-	<true/>
-	<key>UIBackgroundModes</key>
+	<!-- mimemento://i/CÓDIGO: el botón «Abrir en MiMemento» de la página de una invitación. -->
+	<key>CFBundleURLTypes</key>
 	<array>
-		<string>remote-notification</string>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.albertoriano.mimemento.invite</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>mimemento</string>
+			</array>
+		</dict>
 	</array>
 </dict>
 </plist>

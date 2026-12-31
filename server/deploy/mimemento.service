@@ -1,0 +1,33 @@
+[Unit]
+Description=MiMemento: cuentas y modo pareja
+After=network.target
+StartLimitIntervalSec=0
+
+[Service]
+User=mimemento
+Group=mimemento
+WorkingDirectory=/opt/mimemento
+ExecStart=/usr/bin/node --no-warnings --max-old-space-size=96 src/main.js
+Environment=NODE_ENV=production PORT=8377 DATABASE=/var/lib/mimemento/mimemento.sqlite
+# Opcional y fuera de git: APPLE_KEY_ID, APPLE_KEY_FILE y CONTACT_EMAIL.
+EnvironmentFile=-/etc/mimemento/env
+StateDirectory=mimemento
+StateDirectoryMode=0700
+UMask=0077
+Restart=always
+RestartSec=3
+# En este servidor hay más webs: si algo va mal aquí, que no les quite memoria ni CPU.
+MemoryMax=200M
+CPUWeight=50
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

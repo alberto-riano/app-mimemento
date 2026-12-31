@@ -6,8 +6,7 @@ enum AppDatabase {
 
     @MainActor static let shared: ModelContainer = {
         do {
-            // Con el permiso de iCloud del modo pareja, SwiftData intentaría subir la biblioteca por su cuenta y no podría abrirla.
-            // La biblioteca se queda en el iPhone, en el mismo archivo de siempre.
+            // La biblioteca se queda en el iPhone, en el mismo archivo de siempre: sin iCloud, aunque algún día la app tenga ese permiso.
             return try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, cloudKitDatabase: .none))
         } catch {
             fatalError("No se pudo abrir la base de datos: \(error)")

@@ -5,20 +5,23 @@ struct RootView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     @State private var celebration = FinishCelebration()
-    @State private var pair: PairStore
-
-    init(pair: PairStore? = nil) { _pair = State(initialValue: pair ?? .shared) }
+    @State private var account = AccountStore.shared
+    @State private var pair = PairStore.shared
 
     var body: some View {
         TabView {
             ForEach(LibrarySection.allCases) { section in
                 Tab(section.title, systemImage: section.symbol) { LibraryView(section: section) }
             }
-            Tab("Nosotros", systemImage: "heart.fill") { NosotrosView() }
+            // Solo con una pareja vinculada, que es opcional.
+            if pair.state != nil {
+                Tab("Nosotros", systemImage: "heart.fill") { NosotrosView() }
+            }
             Tab("Recomendadas", systemImage: "person.2.fill") { RecommendationsView() }
             Tab("Estadísticas", systemImage: "chart.bar.fill") { StatsView() }
         }
         .environment(celebration)
+        .environment(account)
         .environment(pair)
         .overlay {
             if let party = celebration.party {
@@ -27,19 +30,39 @@ struct RootView: View {
             }
         }
         .task { CoverFinder.shared.reviewOldCovers(in: context) }
-        .task { pair.start() }
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in pair.libraryChanged() }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
-            case .active: Task { await pair.refresh() }
+            case .active:
+                pair.publish()
+                Task { await pair.refresh() }
             case .background: pair.publish()
             default: break
             }
         }
-        .sheet(item: $pair.invitation) { JoinPairView(invitation: $0).environment(pair) }
+        .onOpenURL(perform: open)
+        .sheet(item: $pair.invitation) { invitation in
+            NavigationStack {
+                JoinPairView(invitation: invitation)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { pair.invitation = nil } } }
+            }
+            .environment(account)
+            .environment(pair)
+        }
         .alert("Nosotros", isPresented: Binding { pair.message != nil } set: { if !$0 { pair.message = nil } }) {
         } message: {
             Text(pair.message ?? "")
+        }
+    }
+
+    /// Una invitación. Si hay otra hoja abierta, se cierra antes: iOS no enseña dos a la vez.
+    private func open(_ url: URL) {
+        guard let invitation = PairInvitation(url.absoluteString) else { return }
+        let root = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.first
+        if let root, root.presentedViewController != nil {
+            root.dismiss(animated: true) { pair.invitation = invitation }
+        } else {
+            pair.invitation = invitation
         }
     }
 }

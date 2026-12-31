@@ -1,21 +1,20 @@
-import CloudKit
 import Foundation
 import Observation
 import SwiftData
 
-/// El espacio «Nosotros» de la app: guarda la copia local, la une con la biblioteca y la manda a iCloud.
+/// El espacio «Nosotros»: guarda la copia local, la une con la biblioteca y la sincroniza con el servidor. Solo existe con una pareja vinculada.
 @MainActor
 @Observable
 final class PairStore {
     static let shared = PairStore(
         context: AppDatabase.shared.mainContext,
+        account: .shared,
         file: URL.applicationSupportDirectory.appending(path: "Nosotros.json")
     )
 
-    struct Invitation: Identifiable {
-        let id = UUID()
-        let metadata: CKShare.Metadata
-    }
+    /// Si has dejado que se compartan tus libros, elegido al invitar o al aceptar.
+    static let sharesBooksKey = "pair.sharesBooks"
+    private static let batchSize = 100
 
     private(set) var state: PairState? {
         didSet {
@@ -24,168 +23,181 @@ final class PairStore {
     }
     /// Los libros de la otra persona.
     private(set) var books = PairBooks([])
-    private(set) var isWorking = false
-    /// Invitación abierta, a falta de decir que sí.
-    var invitation: Invitation?
-    /// Para enseñar en un aviso.
+    /// Invitación abierta con el enlace, a falta de decir que sí.
+    var invitation: PairInvitation?
+    /// Algo que ha pasado sin que tocaras nada, para enseñarlo en un aviso.
     var message: String?
-    /// Lo que impide subir los cambios, si hay algo.
-    var syncError: String?
+    /// Lo que impide sincronizar, si hay algo.
+    private(set) var syncError: String?
 
     @ObservationIgnored private let context: ModelContext
-    /// `nil` en las vistas previas y en los tests: ni se guarda ni toca iCloud.
+    /// `nil` en las vistas previas: no hay servidor.
+    @ObservationIgnored private let account: AccountStore?
+    /// `nil` en las vistas previas y en los tests: no se guarda.
     @ObservationIgnored private let file: URL?
-    @ObservationIgnored private var cloud: PairCloud?
     @ObservationIgnored private var publishing: Task<Void, Never>?
+    @ObservationIgnored private var sending: Task<Void, Never>?
+    @ObservationIgnored private var syncing: Task<Void, Never>?
 
-    init(context: ModelContext, file: URL?, state: PairState? = nil) {
+    init(context: ModelContext, account: AccountStore?, file: URL?, state: PairState? = nil) {
         self.context = context
+        self.account = account
         self.file = file
-        self.state = state
-        books = PairBooks(state?.readings(of: state?.role.other ?? .guest) ?? [])
+        let saved = file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(PairState.self, from: $0) }
+        self.state = state ?? (account?.isSignedIn == true ? saved : nil)
+        books = PairBooks(self.state?.readings(of: self.state?.role.other ?? .guest) ?? [])
     }
 
-    var partnerName: String { state?.partnerName ?? "Tu pareja" }
-    var hasPartner: Bool { state?.partnerName != nil }
-
-    /// Al arrancar. Sin espacio creado no se toca iCloud.
-    func start() {
-        guard cloud == nil, state == nil, let file, let data = try? Data(contentsOf: file),
-              let saved = try? JSONDecoder().decode(PairState.self, from: data) else { return }
-        connect(saved)
+    var partnerName: String {
+        [state?.partnerName, account?.me?.pair?.partnerName].compactMap { $0 }.first { !$0.isEmpty } ?? "Tu pareja"
     }
 
-    private func connect(_ new: PairState) {
-        state = new
-        syncError = nil
-        if file != nil { cloud = PairCloud(store: self, state: new) }
-        publish()
-        save()
+    // MARK: Vincular y desvincular
+
+    func accept(_ code: String, sharesBooks: Bool) async throws {
+        guard let account else { return }
+        UserDefaults.standard.set(sharesBooks, forKey: Self.sharesBooksKey)
+        account.update(try await account.api.accept(code: code))
+        follow(account.me?.pair, announce: false)
+        await refresh()
     }
 
-    // MARK: Crear, unirse y salir
-
-    func create(name: String, sharesBooks: Bool) async {
-        await work {
-            try await PairCloud.checkAccount()
-            if let existing = try await PairCloud.findExisting() { return self.connect(existing) }
-            var new = try await PairCloud.createSpace()
-            new.put(.member(new.role, name: name, sharesBooks: sharesBooks))
-            self.connect(new)
-        }
+    /// Deshace la pareja para los dos. Las bibliotecas no cambian.
+    func unlink() async throws {
+        guard let account else { return }
+        try await account.api.unlink()
+        forget()
+        _ = try? await account.refresh()
     }
 
-    /// Al entrar en «Nosotros» sin espacio, por si esta cuenta ya tenía uno.
-    func recover() async {
-        guard file != nil, state == nil, !isWorking else { return }
-        isWorking = true
-        defer { isWorking = false }
-        guard (try? await PairCloud.checkAccount()) != nil, let existing = try? await PairCloud.findExisting(), state == nil else { return }
-        connect(existing)
+    func signOut() async {
+        await account?.signOut()
+        forget()
     }
 
-    func isCurrent(_ cloud: PairCloud) -> Bool { self.cloud === cloud }
-
-    func inviteURL() async -> URL? {
-        guard let state, file != nil else { return nil }
-        return await work { try await PairCloud.inviteURL(state) }
+    func deleteAccount() async throws {
+        try await account?.delete()
+        forget()
     }
 
-    func open(link: String) async {
-        let text = link.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: text), url.scheme == "https", url.host()?.hasSuffix("icloud.com") == true else {
-            message = PairError.notALink.localizedDescription
+    /// Pone este iPhone de acuerdo con lo que dice el servidor.
+    private func follow(_ pair: Me.Pair?, announce: Bool = true) {
+        guard let pair else {
+            if state != nil {
+                forget()
+                message = "Ya no estáis vinculados, así que «Nosotros» se ha cerrado. Tu biblioteca y tus notas siguen igual."
+            }
             return
         }
-        await work {
-            try await PairCloud.checkAccount()
-            self.receive(try await PairCloud.invitation(for: url))
-        }
-    }
-
-    /// Alguien ha tocado una invitación.
-    func receive(_ metadata: CKShare.Metadata) {
-        guard metadata.containerIdentifier == PairCloud.containerID else { return }
-        if metadata.participantRole == .owner {
-            message = PairError.ownInvitation.localizedDescription
-        } else {
-            invitation = Invitation(metadata: metadata)
-        }
-    }
-
-    /// Ya estás con alguien: antes de aceptar otra invitación hay que salir.
-    var mustLeaveFirst: Bool { hasPartner }
-
-    func accept(_ invitation: Invitation, name: String, sharesBooks: Bool) async -> Bool {
-        await work {
-            try await PairCloud.checkAccount()
-            var new = try await PairCloud.accept(invitation.metadata)
-            new.put(.member(new.role, name: name, sharesBooks: sharesBooks))
-            // Los dos habéis creado un espacio: el tuyo, al que no se ha unido nadie, sobra. Sus pendientes pasan al común.
-            if let mine = self.state {
-                for var title in mine.pendingTitles {
-                    title.addedBy = new.role
-                    new.put(.title(title))
-                }
-                await self.cloud?.stop()
-                self.forget()
-                try? await PairCloud.leave(mine)
-            }
-            self.connect(new)
-            return true
-        } ?? false
-    }
-
-    func leave() async {
-        guard let state else { return }
-        await work {
-            await self.cloud?.stop()
-            do {
-                if self.file != nil { try await PairCloud.leave(state) }
-            } catch {
-                self.cloud?.enqueue(state)
-                throw error
-            }
-            self.forget()
-        }
-    }
-
-    /// Se ha acabado desde fuera: la otra persona lo ha cerrado o ha cambiado la cuenta.
-    func close(because reason: String) {
-        guard state != nil else { return }
+        guard state?.pairID != pair.id else { return }
         forget()
-        message = reason
+        state = PairState(role: pair.role, pairID: pair.id)
+        save()
+        if announce, pair.role == .owner {
+            message = "Ya estás vinculado con \(partnerName). Tenéis una pestaña nueva: «Nosotros»."
+        }
     }
 
     private func forget() {
         publishing?.cancel()
-        cloud = nil
+        sending?.cancel()
         state = nil
         syncError = nil
         if let file { try? FileManager.default.removeItem(at: file) }
     }
 
-    @discardableResult
-    private func work<T>(_ action: () async throws -> T) async -> T? {
-        guard !isWorking else { return nil }
-        isWorking = true
-        defer { isWorking = false }
-        do {
-            return try await action()
-        } catch {
-            message = PairError.describe(error)
-            return nil
+    // MARK: Sincronizar
+
+    /// Al abrir la app, al tirar de la lista y cada poco con «Nosotros» delante. Sin cuenta no hace nada.
+    func refresh() async {
+        guard let account, account.isSignedIn else { return }
+        // Si ya hay una en marcha, se espera a que acabe y se hace otra: puede haber cambios nuevos.
+        let previous = syncing
+        let task = Task {
+            await previous?.value
+            guard account.isSignedIn else { return }
+            do {
+                follow(try await account.refresh().pair)
+                try await exchange(account.api)
+                syncError = nil
+            } catch APIError.signedOut {
+                account.forget()
+                forget()
+                message = APIError.signedOut.localizedDescription
+            } catch is CancellationError {
+            } catch {
+                syncError = error.localizedDescription
+            }
+        }
+        syncing = task
+        await task.value
+    }
+
+    private func exchange(_ api: API) async throws {
+        guard let id = state?.pairID else { return }
+        if state?.isLoading == true { try await load(api) }
+        while let state, state.pairID == id {
+            let (items, deletes) = state.outgoing(limit: Self.batchSize)
+            let response = try await api.sync(SyncRequest(
+                pair: id, cursor: state.cursor,
+                saves: try items.map {
+                    let item = String(decoding: try JSONEncoder().encode($0.item), as: UTF8.self)
+                    return .init(name: $0.item.recordName, item: item, stamp: $0.item.stamp, version: $0.version)
+                },
+                deletes: deletes
+            ))
+            // Mientras llegaba se ha podido desvincular.
+            guard self.state?.pairID == id else { return }
+            let sent = Dictionary(uniqueKeysWithValues: items.map { ($0.item.recordName, $0.item) })
+            update { state in
+                for saved in response.saved { if let item = sent[saved.name] { state.didUpload(item, version: saved.version) } }
+                deletes.forEach { state.didDelete($0) }
+                response.missing.forEach { state.uploadedMissing($0) }
+                Self.receive(response.conflicts + response.changes, deleted: response.deleted, in: &state)
+                state.received(upTo: response.cursor)
+            }
+            applyWatched()
+            publish()
+            if !response.more, self.state?.hasChanges != true { return }
         }
     }
 
-    func refresh() async {
-        guard let cloud, let state else { return }
-        cloud.enqueue(state)
-        do {
-            try await cloud.syncNow()
-            syncError = nil
-        } catch {
-            syncError = PairError.describe(error)
+    /// La primera vez se recibe todo antes de tocar nada: hace falta para saber si ya estabas en este espacio.
+    private func load(_ api: API) async throws {
+        guard var new = state else { return }
+        var more = true
+        while more {
+            let response = try await api.sync(SyncRequest(pair: new.pairID, cursor: new.cursor))
+            Self.receive(response.changes, deleted: response.deleted, in: &new)
+            new.received(upTo: response.cursor)
+            more = response.more
+        }
+        guard state?.pairID == new.pairID else { return }
+        // Lo que se haya añadido aquí mientras tanto.
+        for stored in state?.records.values.filter(\.needsUpload) ?? [] { new.put(stored.item) }
+        new.didLoad(name: account?.name ?? "", sharesBooks: UserDefaults.standard.bool(forKey: Self.sharesBooksKey))
+        update { $0 = new }
+        applyWatched()
+        update { $0.didRecover() }
+        publish()
+    }
+
+    /// Lo que no se entiende, porque lo ha escrito una versión más nueva de la app, se salta.
+    private static func receive(_ records: [SyncResponse.Record], deleted: [String], in state: inout PairState) {
+        for record in records {
+            guard let item = try? JSONDecoder().decode(PairItem.self, from: Data(record.item.utf8)), item.recordName == record.name else { continue }
+            state.receive(item, version: record.version)
+        }
+        deleted.forEach { state.receiveDeletion($0) }
+    }
+
+    /// Un cambio de aquí se sube enseguida, juntando los que vayan seguidos.
+    private func sendSoon() {
+        guard file != nil else { return }
+        sending?.cancel()
+        sending = Task {
+            try? await Task.sleep(for: .seconds(0.7))
+            if !Task.isCancelled { await refresh() }
         }
     }
 
@@ -266,7 +278,7 @@ final class PairStore {
 
     /// Apunta en la biblioteca lo que la otra persona ha marcado como visto juntos. Lo que ya tenías visto no se toca.
     private func applyWatched() {
-        guard let state else { return }
+        guard let state, !state.isLoading else { return }
         let new = state.unappliedWatched
         guard !new.isEmpty else { return }
         if !state.isRecovering {
@@ -284,35 +296,14 @@ final class PairStore {
         update { state in new.forEach { state.markApplied($0.id) } }
     }
 
-    // MARK: Lo que llega de iCloud
-
-    func update(_ change: (inout PairState) -> Void) {
+    private func update(_ change: (inout PairState) -> Void) {
         guard var new = state else { return }
         change(&new)
         guard new != state else { return }
+        let hadChanges = state?.records != new.records || state?.pendingDeletes != new.pendingDeletes
         state = new
         save()
-        cloud?.enqueue(new)
-    }
-
-    func receive(_ items: [(PairItem, Data)], deleted: [String]) {
-        update { state in
-            for (item, fields) in items { state.receive(item, systemFields: fields) }
-            deleted.forEach { state.receiveDeletion($0) }
-        }
-        applyWatched()
-        publish()
-    }
-
-    func didFetch() {
-        update { $0.didFetch() }
-        publish()
-    }
-
-    func saveEngineState(_ data: Data?) {
-        guard state != nil else { return }
-        state?.engineState = data
-        save()
+        if hadChanges, new.hasChanges { sendSoon() }
     }
 
     private func save() {
@@ -325,7 +316,7 @@ final class PairStore {
 extension PairStore {
     /// Un espacio con unos ejemplos, para las vistas previas de Xcode.
     static let preview: PairStore = {
-        var state = PairState(role: .owner, zoneOwner: "preview")
+        var state = PairState(role: .owner, pairID: "preview")
         state.put(.member(.owner, name: "Alberto", sharesBooks: true))
         state.put(.member(.guest, name: "Ana", sharesBooks: true))
         state.put(.title(SharedTitle(Entry(kind: .movie, title: "Vidas pasadas", year: 2023, creator: "Celine Song"), addedBy: .guest)))
@@ -333,6 +324,6 @@ extension PairStore {
         let book = Entry(kind: .book, title: "Nada", status: .inProgress, creator: "Carmen Laforet", length: 304)
         book.progress = 120
         if let reading = SharedReading(book) { state.put(.reading(.guest, reading)) }
-        return PairStore(context: AppDatabase.preview.mainContext, file: nil, state: state)
+        return PairStore(context: AppDatabase.preview.mainContext, account: nil, file: nil, state: state)
     }()
 }

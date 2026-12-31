@@ -6,70 +6,33 @@ struct NosotrosView: View {
     @Environment(PairStore.self) private var pair
     @Query private var entries: [Entry]
     @State private var adding: MediaKind?
-    @State private var isCreating = false
     @State private var showsSettings = false
-    @State private var link: InviteLink?
-    @State private var asksForLink = false
-    @State private var pastedLink = ""
-
-    private struct InviteLink: Identifiable {
-        let url: URL
-        var id: URL { url }
-    }
 
     var body: some View {
         NavigationStack {
             Group {
-                if let state = pair.state { space(state) } else { intro }
+                if let state = pair.state { space(state) }
             }
             .navigationTitle("Nosotros")
             .navigationDestination(for: Entry.self) { EntryDetailView(entry: $0) }
             .navigationDestination(for: SharedTitle.self) { SharedTitleView(id: $0.id) }
         }
-        .task { await pair.recover() }
-        .sheet(isPresented: $isCreating) { CreatePairView() }
-        .sheet(isPresented: $showsSettings) { PairSettingsView() }
-        .sheet(item: $link) { ShareSheet(items: [$0.url]).presentationDetents([.medium, .large]) }
+        .task {
+            // Con la pestaña delante, lo que cambia la otra persona va llegando solo.
+            while !Task.isCancelled {
+                await pair.refresh()
+                try? await Task.sleep(for: .seconds(20))
+            }
+        }
+        .sheet(isPresented: $showsSettings) {
+            NavigationStack {
+                AccountView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Listo") { showsSettings = false } } }
+            }
+        }
         .sheet(item: $adding) { kind in
             AddEntryView(kind: kind, onShare: { pair.add($0) }, isShared: { pair.title(for: $0) != nil })
         }
-        .alert("Pega la invitación", isPresented: $asksForLink) {
-            TextField("https://www.icloud.com/…", text: $pastedLink).textInputAutocapitalization(.never).autocorrectionDisabled()
-            Button("Abrir") {
-                let text = pastedLink
-                pastedLink = ""
-                Task { await pair.open(link: text) }
-            }
-            Button("Cancelar", role: .cancel) { pastedLink = "" }
-        } message: {
-            Text("Si al tocar el enlace no se abre la app, cópialo y pégalo aquí.")
-        }
     }
-
-    // MARK: Sin espacio
-
-    private var intro: some View {
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: 16) {
-                    IntroRow(symbol: "bookmark", title: "Pendientes juntos", text: "Una lista de pelis y series en la que añadís los dos.")
-                    IntroRow(symbol: "popcorn", title: "La vimos juntos", text: "Se apunta en las dos bibliotecas y cada uno pone su nota.")
-                    IntroRow(symbol: "book", title: "Libros sin destripes", text: "Ves qué está leyendo, y las notas salen cuando habéis acabado los dos.")
-                }
-                .padding(.vertical, 6)
-            } footer: {
-                Text("Cada uno sigue con su biblioteca, sus notas y sus fechas. Va por iCloud, sin cuentas ni contraseñas nuevas.")
-            }
-            Section {
-                Button("Crear nuestro espacio", systemImage: "heart") { isCreating = true }
-                Button("Tengo una invitación", systemImage: "link") { asksForLink = true }
-            }
-            .disabled(pair.isWorking)
-        }
-        .overlay(alignment: .bottom) { if pair.isWorking { ProgressView().padding() } }
-    }
-
-    // MARK: Con espacio
 
     private func space(_ state: PairState) -> some View {
         let library = PairLibrary(entries)
@@ -81,10 +44,8 @@ struct NosotrosView: View {
             .sorted { $0.entry.sortDate > $1.entry.sortDate }
         return List {
             if let error = pair.syncError {
-                Section { Label(error, systemImage: "exclamationmark.icloud").foregroundStyle(.secondary) }
+                Section { Label(error, systemImage: "wifi.exclamationmark").foregroundStyle(.secondary) }
             }
-            // Solo puede invitar quien creó el espacio.
-            if !pair.hasPartner, state.role == .owner { inviteSection }
 
             Section("Pendientes juntos") {
                 if state.pendingTitles.isEmpty {
@@ -136,45 +97,9 @@ struct NosotrosView: View {
         }
     }
 
-    private var inviteSection: some View {
-        Section {
-            Button {
-                Task { if let url = await pair.inviteURL() { link = InviteLink(url: url) } }
-            } label: {
-                HStack {
-                    Label("Enviar la invitación", systemImage: "square.and.arrow.up")
-                    Spacer()
-                    if pair.isWorking { ProgressView() }
-                }
-            }
-            .disabled(pair.isWorking)
-        } header: {
-            Text("Falta tu pareja")
-        } footer: {
-            Text("El enlace solo sirve para una persona, que necesita la app instalada e iCloud. Mientras, ya puedes ir llenando la lista.")
-        }
-    }
-
     private func addedBy(_ title: SharedTitle, _ state: PairState) -> String? {
         if title.addedBy == state.role { return "La añadiste tú" }
         return state.partnerName.map { "La añadió \($0)" }
-    }
-}
-
-private struct IntroRow: View {
-    let symbol: String
-    let title: String
-    let text: String
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol).font(.title3).foregroundStyle(.tint).frame(width: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.headline)
-                Text(text).font(.subheadline).foregroundStyle(.secondary)
-            }
-        }
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -297,21 +222,6 @@ private struct PartnerReadingRow: View {
     }
 }
 
-/// Hoja de compartir del sistema. `ShareLink` no vale: el enlace se pide a iCloud al tocar el botón.
-private struct ShareSheet: UIViewControllerRepresentable {
-    let items: [Any]
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
-    }
-
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
-}
-
-#Preview("Con pareja") {
-    NosotrosView().environment(PairStore.preview).environment(FinishCelebration()).modelContainer(AppDatabase.preview)
-}
-
-#Preview("Sin espacio") {
-    NosotrosView().environment(PairStore(context: AppDatabase.preview.mainContext, file: nil)).modelContainer(AppDatabase.preview)
+#Preview {
+    NosotrosView().environment(AccountStore.shared).environment(PairStore.preview).environment(FinishCelebration()).modelContainer(AppDatabase.preview)
 }

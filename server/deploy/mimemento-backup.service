@@ -1,0 +1,18 @@
+[Unit]
+Description=Copia de seguridad de MiMemento
+
+[Service]
+Type=oneshot
+User=mimemento
+Group=mimemento
+WorkingDirectory=/opt/mimemento
+ExecStart=/usr/bin/node --no-warnings src/backup.js
+Environment=DATABASE=/var/lib/mimemento/mimemento.sqlite BACKUPS=/var/lib/mimemento/backups
+StateDirectory=mimemento
+StateDirectoryMode=0700
+UMask=0077
+MemoryMax=200M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
