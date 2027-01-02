@@ -23,7 +23,7 @@ O por TestFlight, sin cable:
 ./testflight.sh
 ```
 
-Compila, firma y sube la app. La primera vez hay que crear la app en App Store Connect con el identificador `com.albertoriano.mimemento` y añadirse a un grupo de pruebas internas (el certificado **Apple Distribution** es el mismo que el de Gastos). El equipo se puede cambiar con `TEAM_ID=XXXX ./testflight.sh`. Cada versión de TestFlight caduca a los 90 días.
+Compila, firma y sube la app. Entra en App Store Connect con una clave de API: sus identificadores van en `Config/AppStoreConnect.env` (`ASC_KEY_ID` y `ASC_ISSUER_ID`) y el `.p8`, en `~/.appstoreconnect/private_keys`, los dos fuera de git. Sin ese archivo usa la sesión de Xcode. La primera vez hay que crear la app en App Store Connect con el identificador `com.albertoriano.mimemento` y añadirse a un grupo de pruebas internas (el certificado **Apple Distribution** es el mismo que el de Gastos). El equipo se puede cambiar con `TEAM_ID=XXXX ./testflight.sh`. Cada versión de TestFlight caduca a los 90 días.
 
 ## Cómo funciona
 

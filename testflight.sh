@@ -1,7 +1,8 @@
 #!/bin/bash
 # Compila la app y la sube a TestFlight. Uso: ./testflight.sh
-# Requiere haber iniciado sesión con tu Apple ID en Xcode > Settings > Apple Accounts
-# y que la app exista en App Store Connect con el identificador com.albertoriano.mimemento.
+# Entra en App Store Connect con la clave de API de Config/AppStoreConnect.env (ASC_KEY_ID y ASC_ISSUER_ID), cuyo .p8
+# está en ~/.appstoreconnect/private_keys. Sin ese archivo usa la sesión de Xcode > Settings > Apple Accounts.
+# Requiere que la app exista en App Store Connect con el identificador com.albertoriano.mimemento.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -9,6 +10,17 @@ TEAM_ID="${TEAM_ID:-9F9T25YLFM}"
 BUILD_NUMBER="$(date +%Y%m%d%H%M)" # siempre creciente, como exige TestFlight
 OUT="build/testflight"
 LOG="$OUT/xcodebuild.log"
+
+AUTH=(-allowProvisioningUpdates)
+if [ -f Config/AppStoreConnect.env ]; then
+  source Config/AppStoreConnect.env
+  KEY="$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
+  if [ ! -f "$KEY" ]; then
+    echo "Falta la clave de App Store Connect en $KEY." >&2
+    exit 1
+  fi
+  AUTH+=(-authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+fi
 
 # Sin certificado local, Xcode firma en la nube y Apple rechaza la subida («Invalid Signature»):
 # esa firma codifica la Ñ del nombre del titular de forma distinta a como está en el certificado.
@@ -45,12 +57,12 @@ PLIST
 echo "Compilando la versión ${BUILD_NUMBER}…"
 xcodebuild archive -project MiMemento.xcodeproj -scheme MiMemento \
   -destination "generic/platform=iOS" -archivePath "$OUT/MiMemento.xcarchive" \
-  CURRENT_PROJECT_VERSION="$BUILD_NUMBER" DEVELOPMENT_TEAM="$TEAM_ID" -allowProvisioningUpdates \
+  CURRENT_PROJECT_VERSION="$BUILD_NUMBER" DEVELOPMENT_TEAM="$TEAM_ID" "${AUTH[@]}" \
   > "$LOG" 2>&1
 
 echo "Firmando y subiendo a App Store Connect…"
 xcodebuild -exportArchive -archivePath "$OUT/MiMemento.xcarchive" \
   -exportOptionsPlist "$OUT/ExportOptions.plist" -exportPath "$OUT/export" \
-  -allowProvisioningUpdates >> "$LOG" 2>&1
+  "${AUTH[@]}" >> "$LOG" 2>&1
 
 echo "Subida. Aparecerá en TestFlight cuando Apple termine de procesarla."
