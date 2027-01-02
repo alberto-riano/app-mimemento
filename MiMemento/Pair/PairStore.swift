@@ -27,6 +27,8 @@ final class PairStore {
     var invitation: PairInvitation?
     /// Algo que ha pasado sin que tocaras nada, para enseñarlo en un aviso.
     var message: String?
+    /// La guía está abierta y ya enseña que te has vinculado: un aviso encima la cerraría.
+    var isGuiding = false
     /// Lo que impide sincronizar, si hay algo.
     private(set) var syncError: String?
 
@@ -93,7 +95,7 @@ final class PairStore {
         forget()
         state = PairState(role: pair.role, pairID: pair.id)
         save()
-        if announce, pair.role == .owner {
+        if announce, !isGuiding, pair.role == .owner {
             message = "\(partnerName) ha aceptado tu invitación. Tenéis una pestaña nueva: «Nosotros»."
         }
     }

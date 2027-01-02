@@ -13,7 +13,11 @@ struct FriendsView: View {
         Group {
             if !account.isSignedIn {
                 Form {
-                    SignInSection(reason: "Con una cuenta puedes elegir un @usuario, buscar a tus amigos y ver qué nota le ponen a lo que leen y ven. Es opcional: sin ella, la app funciona igual.")
+                    StepHeader(
+                        symbol: "person.2.fill", color: .blue, title: "Sigue a tus amigos",
+                        text: "Mira qué nota le ponen a lo que leen y ven, al lado de la tuya."
+                    )
+                    SignInSection(reason: "Hace falta una cuenta y un @usuario, para que os podáis encontrar.")
                 }
             } else if friends.profile != nil {
                 list
@@ -48,7 +52,7 @@ struct FriendsView: View {
         .task(id: query) { await search() }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                NavigationLink { ProfileForm() } label: { Label("Mi perfil", systemImage: "person.crop.circle") }
+                NavigationLink { ProfileForm() } label: { Label("Perfil de Amigos", systemImage: "person.crop.circle") }
             }
         }
     }
@@ -207,6 +211,8 @@ private struct FollowButton: View {
 
 /// Crear el @usuario o cambiarlo, y elegir qué ven tus amigos.
 struct ProfileForm: View {
+    /// Solo en la guía: saltarse este paso. Los botones van entonces abajo, siempre a la vista.
+    var onSkip: (() -> Void)?
     @Environment(AccountStore.self) private var account
     @Environment(PairStore.self) private var pair
     @Environment(FriendsStore.self) private var friends
@@ -223,6 +229,12 @@ struct ProfileForm: View {
 
     var body: some View {
         Form {
+            if isNew {
+                StepHeader(
+                    symbol: "at", color: .blue, title: "Elige tu @usuario",
+                    text: "Es como te encontrarán tus amigos. Si no lo creas, nadie puede buscarte."
+                )
+            }
             Section {
                 LabeledContent("@usuario") {
                     TextField("por ejemplo, ana_lee", text: $username)
@@ -236,10 +248,8 @@ struct ProfileForm: View {
                         .multilineTextAlignment(.trailing)
                         .textInputAutocapitalization(.words)
                 }
-            } header: {
-                Text(isNew ? "Elige tu @usuario" : "Tu perfil")
             } footer: {
-                Text("Quien tenga un @usuario puede encontrarte y verá solo estas dos cosas. Para ver algo más te lo tiene que pedir y tú aceptarlo.")
+                Text("De 3 a 20 letras sin tildes, números o guiones bajos. Quien tenga un @usuario puede encontrarte y verá solo estas dos cosas. Para ver algo más te lo tiene que pedir y tú aceptarlo.")
             }
 
             Section {
@@ -251,10 +261,10 @@ struct ProfileForm: View {
                 Text("Solo lo que has terminado, con tu nota. Tus reseñas, las fechas, los pendientes, lo que tienes a medias y lo abandonado no lo ven. Hasta que aceptes a alguien no se sube nada de tu biblioteca, y lo que dejes de compartir se borra del servidor.")
             }
 
-            Section {
-                Button(isNew ? "Crear mi @usuario" : "Guardar", action: save)
-                    .bold()
-                    .disabled(username.trimmed.isEmpty || name.trimmed.isEmpty || !hasChanges)
+            if onSkip == nil {
+                Section {
+                    Button(isNew ? "Crear mi @usuario" : "Guardar", action: save).bold().disabled(!canSave)
+                }
             }
 
             if let blocked = friends.people?.blocked, !isNew, !blocked.isEmpty {
@@ -280,8 +290,16 @@ struct ProfileForm: View {
                 }
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let onSkip {
+                SetupFooter {
+                    SetupButton("Crear mi @usuario", action: save).disabled(!canSave)
+                    Button("Ahora no", action: onSkip).frame(minHeight: 32)
+                }
+            }
+        }
         .disabled(isWorking)
-        .navigationTitle(isNew ? "Amigos" : "Mi perfil")
+        .navigationTitle(onSkip == nil ? "Perfil de Amigos" : "")
         .navigationBarTitleDisplayMode(.inline)
         .errorAlert($error)
         .onAppear {
@@ -297,6 +315,8 @@ struct ProfileForm: View {
         let clean = username.trimmed.lowercased()
         return ProfileRequest(username: clean.hasPrefix("@") ? String(clean.dropFirst()) : clean, sharesBooks: sharesBooks, sharesScreen: sharesScreen)
     }
+
+    private var canSave: Bool { !username.trimmed.isEmpty && !name.trimmed.isEmpty && hasChanges }
 
     private var hasChanges: Bool {
         guard let profile = friends.profile else { return true }

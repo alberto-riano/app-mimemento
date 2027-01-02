@@ -21,7 +21,7 @@ export const notFound = () => page('No está', '<h1>Esta página no existe</h1><
 export const invite = (code) => page('Invitación a MiMemento', `<h1>Te invitan a compartir «Nosotros» en MiMemento</h1>
 <p>Una lista de pendientes para los dos, lo que veáis juntos y los libros que tenéis en común. Cada uno sigue con su biblioteca.</p>
 <p><a class="button" href="mimemento://i/${code}">Abrir en MiMemento</a></p>
-<p>Si el botón no hace nada, abre la app y ve a Estadísticas, el engranaje de Ajustes, Cuenta y pareja, «Tengo un código». Es este:</p>
+<p>Si el botón no hace nada, abre la app y ve a Perfil, Pareja, «Tengo un código». Es este:</p>
 <p class="code">${code}</p>
 <p class="muted">Hace falta tener la app instalada. La invitación sirve para una sola persona y caduca a los 7 días.</p>`);
 
@@ -50,5 +50,5 @@ export const privacy = (contact) => page('Privacidad en MiMemento', `<h1>Políti
 <h2>Otros servicios</h2>
 <p>Para buscar títulos y portadas, la app consulta directamente a TMDB, Open Library y Apple Books. Si importas de Goodreads, abres su web dentro de la app.</p>
 <h2>Borrar tus datos</h2>
-<p>Al desvincular a tu pareja se borra lo que compartíais. Al quitar tu perfil de Amigos se borran tu @usuario, tus seguidores, a quién sigues y lo que compartías con ellos. Con «Eliminar cuenta», en Ajustes, se borra todo lo anterior, además de tu cuenta y tu nombre. Se borra en el momento, y de las copias de seguridad desaparece en 14 días como mucho. Tu biblioteca se queda en tu iPhone.</p>
+<p>Al desvincular a tu pareja se borra lo que compartíais. Al quitar tu perfil de Amigos se borran tu @usuario, tus seguidores, a quién sigues y lo que compartías con ellos. Con «Eliminar cuenta», en tu cuenta, se borra todo lo anterior, además de tu cuenta y tu nombre. Se borra en el momento, y de las copias de seguridad desaparece en 14 días como mucho. Tu biblioteca se queda en tu iPhone.</p>
 ${contact ? `<h2>Contacto</h2><p>Para preguntar por tus datos o ejercer tus derechos: <a href="mailto:${contact}">${contact}</a>.</p>` : ''}`);

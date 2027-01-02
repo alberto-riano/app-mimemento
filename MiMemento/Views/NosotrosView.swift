@@ -26,7 +26,7 @@ struct NosotrosView: View {
         }
         .sheet(isPresented: $showsSettings) {
             NavigationStack {
-                AccountView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Listo") { showsSettings = false } } }
+                PartnerView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Listo") { showsSettings = false } } }
             }
         }
         .sheet(item: $adding) { kind in
@@ -89,7 +89,7 @@ struct NosotrosView: View {
         .refreshable { await pair.refresh() }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button("Opciones de Nosotros", systemImage: "person.2") { showsSettings = true }
+                Button("Opciones de Nosotros", systemImage: "ellipsis") { showsSettings = true }
             }
             ToolbarItem(placement: .primaryAction) {
                 AddMenu(kinds: LibrarySection.screen.kinds) { adding = $0 }

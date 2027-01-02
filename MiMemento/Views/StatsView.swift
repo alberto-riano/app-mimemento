@@ -2,10 +2,10 @@ import Charts
 import SwiftData
 import SwiftUI
 
+/// Las estadísticas, desde Perfil.
 struct StatsView: View {
     @Query private var allEntries: [Entry]
     @State private var section = LibrarySection.books
-    @State private var showsSettings = false
     @State private var year: Int? = Calendar.current.component(.year, from: .now)
 
     private var entries: [Entry] { allEntries.filter { section.kinds.contains($0.kind) } }
@@ -19,60 +19,53 @@ struct StatsView: View {
 
     var body: some View {
         let stats = stats
-        NavigationStack {
-            List {
-                if let year, !YearSummary(allEntries, year: year).isEmpty { Section { summaryLink(year) } }
-                if stats.finished.isEmpty {
-                    ContentUnavailableView(
-                        "Nada terminado \(year.map { "en \($0)" } ?? "todavía")",
-                        systemImage: "chart.bar",
-                        description: Text("Cuando marques algo como visto o leído aparecerá aquí.")
-                    )
-                } else {
-                    Section { totals(stats) }
-                    if year != nil { Section("Por mes") { monthlyChart(stats) } }
-                    Section("Tus notas") { ratingsChart(stats) }
-                    if !stats.topRated.isEmpty {
-                        Section("Lo mejor") {
-                            ForEach(stats.topRated) { entry in
-                                NavigationLink(value: entry) { EntryRow(entry: entry) }
-                            }
+        List {
+            if let year, !YearSummary(allEntries, year: year).isEmpty { Section { summaryLink(year) } }
+            if stats.finished.isEmpty {
+                ContentUnavailableView(
+                    "Nada terminado \(year.map { "en \($0)" } ?? "todavía")",
+                    systemImage: "chart.bar",
+                    description: Text("Cuando marques algo como visto o leído aparecerá aquí.")
+                )
+            } else {
+                Section { totals(stats) }
+                if year != nil { Section("Por mes") { monthlyChart(stats) } }
+                Section("Tus notas") { ratingsChart(stats) }
+                if !stats.topRated.isEmpty {
+                    Section("Lo mejor") {
+                        ForEach(stats.topRated) { entry in
+                            NavigationLink(value: entry) { EntryRow(entry: entry) }
                         }
                     }
                 }
             }
-            .topBar {
-                Picker("Sección", selection: $section) {
-                    ForEach(LibrarySection.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-                .padding(.bottom, 6)
+        }
+        .topBar {
+            Picker("Sección", selection: $section) {
+                ForEach(LibrarySection.allCases) { Text($0.title).tag($0) }
             }
-            .navigationTitle("Estadísticas")
-            .navigationDestination(for: Entry.self) { EntryDetailView(entry: $0) }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Ajustes", systemImage: "gearshape") { showsSettings = true }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Menu(year.map(String.init) ?? "Siempre", systemImage: "calendar") {
-                        Picker("Año", selection: $year) {
-                            ForEach(years, id: \.self) { Text(String($0)).tag(Int?.some($0)) }
-                            Text("Siempre").tag(Int?.none)
-                        }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+            .padding(.bottom, 6)
+        }
+        .navigationTitle("Estadísticas")
+        .navigationDestination(for: Entry.self) { EntryDetailView(entry: $0) }
+        .navigationDestination(for: Int.self) { YearSummaryView(year: $0) }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu(year.map(String.init) ?? "Siempre", systemImage: "calendar") {
+                    Picker("Año", selection: $year) {
+                        ForEach(years, id: \.self) { Text(String($0)).tag(Int?.some($0)) }
+                        Text("Siempre").tag(Int?.none)
                     }
                 }
             }
-            .sheet(isPresented: $showsSettings) { SettingsView() }
         }
     }
 
     /// Con libros, pelis y series juntos, sea cual sea la sección elegida.
     private func summaryLink(_ year: Int) -> some View {
-        NavigationLink {
-            YearSummaryView(year: year)
-        } label: {
+        NavigationLink(value: year) {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Tu resumen de \(String(year))").font(.headline)
@@ -159,5 +152,5 @@ private struct StatTile: View {
 }
 
 #Preview {
-    StatsView().modelContainer(AppDatabase.preview)
+    NavigationStack { StatsView() }.modelContainer(AppDatabase.preview)
 }

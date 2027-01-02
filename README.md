@@ -7,7 +7,7 @@ App de iPhone para uso propio que lleva la cuenta de las películas, series, lib
 Las películas y series se buscan en [TMDB](https://www.themoviedb.org), que pide una clave gratuita: créala en <https://www.themoviedb.org/settings/api> (vale la **API Key** o el **token de lectura**). Hay dos formas de dársela a la app:
 
 - **En la compilación**: copia `Config/Secrets.example.xcconfig` como `Config/Secrets.xcconfig` y pon la clave. Ese archivo no se sube a git.
-- **En la app**: escríbela en **Estadísticas > Ajustes > Películas y series**. Manda sobre la de la compilación.
+- **En la app**: escríbela en **Perfil > Ajustes > Películas y series**. Manda sobre la de la compilación.
 
 Los libros se buscan en [Open Library](https://openlibrary.org), que no pide clave. El teatro y los musicales se apuntan a mano.
 
@@ -34,13 +34,15 @@ Compila, firma y sube la app. La primera vez hay que crear la app en App Store C
 - **Dónde verla**: en la ficha de una peli o serie, las plataformas de España donde está incluida y donde se alquila o se compra. Son datos de JustWatch que llegan por TMDB, y hay que citar la fuente: está en Ajustes > Acerca de.
 - **Añadir**: con el botón + eliges el tipo, buscas en el catálogo y completas estado, nota y reseña antes de guardarla. Si no aparece, se puede añadir a mano.
 - **Ficha**: de cuándo a cuándo lo leíste en un calendario (se toca para cambiar la fecha), estado, nota, favorita, por dónde vas (página o temporada), fechas, reseña y la ficha editable.
-- **Estadísticas**: por separado para libros y para pelis y series, lo terminado por año, por mes y tipo, el reparto de notas y lo mejor puntuado.
+- **Perfil**: la última pestaña. Junta la cuenta, la pareja, los amigos, las estadísticas y los ajustes, y lleva el número de solicitudes sin contestar. Sin cuenta, lo primero es el botón para entrar.
+- **Guía**: la primera vez sin cuenta sale una bienvenida para entrar con Apple o seguir sin cuenta. Después guía por el @usuario, la pareja y los amigos, y cada paso se puede saltar. Lo que falte se recuerda en Perfil, y se puede ocultar. Al llegar al final deja de recordarse.
+- **Estadísticas**: en Perfil. Por separado para libros y para pelis y series, lo terminado por año, por mes y tipo, el reparto de notas y lo mejor puntuado.
 - **Resumen del año**: en Estadísticas, con un año elegido. Junta lo mejor puntuado, algunas curiosidades y lo terminado mes a mes, de todo o solo de libros o de pelis y series, y prepara una imagen vertical con las portadas para compartir.
 - **Portadas de los libros**: se buscan por título y autor en Apple Books España, que tiene las de la editorial. Si no están, en Open Library, descartando las imágenes que no parecen portadas (capturas de pantalla). Con «Cambiar portada», en la ficha, se elige otra a mano.
 - **Nosotros**: una pestaña que solo aparece con una pareja vinculada. Tiene una lista de pendientes común, «La vimos juntos» (se apunta en las dos bibliotecas y cada uno pone su nota) y los libros: qué está leyendo el otro y, cuando lo habéis acabado los dos, las dos notas. Cada uno sigue con su biblioteca. Las reseñas, las fechas, los pendientes y los abandonados no se comparten.
-- **Cuenta y pareja**: en Ajustes. Se entra con Apple, y a la pareja se la invita con un enlace o un código de 8 caracteres. Desvincular borra «Nosotros» para los dos y deja las bibliotecas como están. También se puede cerrar sesión o eliminar la cuenta.
-- **Amigos**: en Recomendadas (arriba a la izquierda) y en Ajustes. Es opcional y va aparte de la pareja: eliges un @usuario, buscas a gente por su @usuario o su nombre y pides seguirla. Cada uno acepta o rechaza a quien le quiere seguir, y se puede quitar o bloquear. De quien te acepta ves lo que ha terminado y su nota, al lado de la tuya si también lo tienes. Cada uno elige si enseña los libros, las pelis y series, o nada; las reseñas, las fechas, los pendientes, lo que está a medias y lo abandonado no se enseñan. No hay avisos: el número de solicitudes sale en la pestaña al abrir la app.
-- **Ajustes**: en el engranaje de Estadísticas.
+- **Cuenta y pareja**: en Perfil. Se entra con Apple, y a la pareja se la invita con un enlace o un código de 8 caracteres. Desvincular borra «Nosotros» para los dos y deja las bibliotecas como están. También se puede cerrar sesión o eliminar la cuenta.
+- **Amigos**: en Perfil. Es opcional y va aparte de la pareja: eliges un @usuario, buscas a gente por su @usuario o su nombre y pides seguirla. Cada uno acepta o rechaza a quien le quiere seguir, y se puede quitar o bloquear. De quien te acepta ves lo que ha terminado y su nota, al lado de la tuya si también lo tienes. Cada uno elige si enseña los libros, las pelis y series, o nada; las reseñas, las fechas, los pendientes, lo que está a medias y lo abandonado no se enseñan. No hay avisos: el número de solicitudes sale en la pestaña Perfil al abrir la app.
+- **Ajustes**: en Perfil. Importar de Goodreads, copia de seguridad, portadas, clave de TMDB y «Acerca de».
 - **Importar de Goodreads**: en Ajustes. Abre la exportación de Goodreads dentro de la app y recoge el CSV al tocar su enlace; también se puede hacer pegando el CSV de <https://www.goodreads.com/review/import> (el archivo con Compartir > Copiar, su contenido, o la tabla copiada de Numbers o Excel) o eligiendo el archivo. Trae estado, nota (las estrellas por dos), reseña, páginas y fechas, y busca las portadas. Repetirla no duplica libros.
 - **Copia de seguridad**: en Ajustes se exporta toda la biblioteca a un JSON y se importa sin duplicar.
 - Al pasar a «Viendo» o «Leyendo» se apunta la fecha de inicio, y al pasar a «Visto» o «Leído» la de fin. Se pueden cambiar. Al puntuar algo pendiente o en curso se marca como visto o leído.

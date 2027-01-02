@@ -1,94 +1,70 @@
 import AuthenticationServices
 import SwiftUI
 
-/// Cuenta y pareja, en Ajustes. Las dos cosas son opcionales.
+/// Tu cuenta, desde Perfil: nombre, perfil de Amigos, sesión y privacidad.
 struct AccountView: View {
     @Environment(AccountStore.self) private var account
     @Environment(PairStore.self) private var pair
+    @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var isWorking = false
     @State private var error: String?
-    @State private var confirmsUnlink = false
     @State private var confirmsSignOut = false
     @State private var confirmsDelete = false
 
     var body: some View {
         Form {
-            if account.isSignedIn {
-                Section {
-                    TextField("Tu nombre", text: $name)
-                        .textContentType(.givenName)
-                        .textInputAutocapitalization(.words)
-                        .submitLabel(.done)
-                        .onSubmit(saveName)
-                } header: {
-                    Text("Tu nombre")
-                } footer: {
-                    Text("Es el que verá tu pareja y, si creas un @usuario, quien te busque en Amigos.")
+            Section {
+                TextField("Tu nombre", text: $name)
+                    .textContentType(.givenName)
+                    .textInputAutocapitalization(.words)
+                    .submitLabel(.done)
+                    .onSubmit(saveName)
+            } header: {
+                Text("Tu nombre")
+            } footer: {
+                Text("Es el que verá tu pareja y, si creas un @usuario, quien te busque en Amigos.")
+            }
+            Section {
+                NavigationLink { ProfileForm() } label: {
+                    LabeledContent("Perfil de Amigos", value: account.me?.profile.map { "@\($0.username)" } ?? "Sin @usuario")
                 }
-                partner
-                Section {
-                    Button("Cerrar sesión") { confirmsSignOut = true }
-                    Button("Eliminar cuenta", role: .destructive) { confirmsDelete = true }
-                } footer: {
-                    Text("Tu biblioteca se queda en este iPhone en los dos casos. Al eliminar la cuenta se borra también lo que compartes con tu pareja y con tus amigos.")
-                }
-            } else {
-                SignInSection(reason: "Con una cuenta puedes vincularte con tu pareja y compartir «Nosotros»: pendientes juntos, lo que veáis juntos y los libros que tenéis en común. Es opcional: sin ella, la app funciona igual.")
+                .disabled(account.me == nil)
+            } footer: {
+                Text("Tu @usuario y qué ven los amigos que aceptes.")
             }
             Section {
                 Link("Política de privacidad", destination: HTTPAPI.site.appending(path: "privacidad"))
+            } header: {
+                Text("Privacidad")
             } footer: {
                 Text("Tu biblioteca se guarda en este iPhone. Al servidor solo va tu nombre y lo que compartes con tu pareja o con tus amigos.")
             }
+            Section {
+                Button("Cerrar sesión") { confirmsSignOut = true }
+                    .confirmationDialog("¿Cerrar sesión en este iPhone?", isPresented: $confirmsSignOut, titleVisibility: .visible) {
+                        Button("Cerrar sesión") { run { await pair.signOut() } }
+                    } message: {
+                        Text(pair.state == nil ? "Puedes volver a entrar cuando quieras." : "Seguís vinculados: «Nosotros» vuelve cuando entres otra vez.")
+                    }
+                Button("Eliminar cuenta", role: .destructive) { confirmsDelete = true }
+                    .confirmationDialog("¿Eliminar tu cuenta?", isPresented: $confirmsDelete, titleVisibility: .visible) {
+                        Button("Eliminar cuenta", role: .destructive) { run { try await pair.deleteAccount() } }
+                    } message: {
+                        Text("No se puede deshacer. Se borra tu cuenta con tu @usuario y tus amigos y, si tienes pareja vinculada, «Nosotros» para los dos.")
+                    }
+            } footer: {
+                Text("Tu biblioteca se queda en este iPhone en los dos casos. Al eliminar la cuenta se borra también lo que compartes con tu pareja y con tus amigos.")
+            }
         }
         .disabled(isWorking)
-        .navigationTitle("Cuenta y pareja")
+        .navigationTitle("Tu cuenta")
         .navigationBarTitleDisplayMode(.inline)
         .errorAlert($error)
         .task { await pair.refresh() }
         .onChange(of: account.me?.name, initial: true) { name = account.name }
+        .onChange(of: account.isSignedIn) { _, isSignedIn in if !isSignedIn { dismiss() } }
         .onDisappear(perform: saveName)
-        .confirmationDialog("¿Cerrar sesión en este iPhone?", isPresented: $confirmsSignOut, titleVisibility: .visible) {
-            Button("Cerrar sesión") { run { await pair.signOut() } }
-        } message: {
-            Text("Seguís vinculados: «Nosotros» vuelve cuando entres otra vez.")
-        }
-        .confirmationDialog("¿Eliminar tu cuenta?", isPresented: $confirmsDelete, titleVisibility: .visible) {
-            Button("Eliminar cuenta", role: .destructive) { run { try await pair.deleteAccount() } }
-        } message: {
-            Text("No se puede deshacer. Se borra tu cuenta con tu @usuario y tus amigos y, si tienes pareja vinculada, «Nosotros» para los dos.")
-        }
-    }
-
-    @ViewBuilder
-    private var partner: some View {
-        if let state = pair.state {
-            Section {
-                LabeledContent("Tu pareja", value: pair.partnerName)
-                Toggle("Compartir mis libros", systemImage: "book", isOn: Binding { state.sharesBooks } set: { pair.setSharesBooks($0) })
-                    .disabled(state.isLoading)
-                Button("Desvincular", role: .destructive) { confirmsUnlink = true }
-                    .confirmationDialog("¿Desvincularte de \(pair.partnerName)?", isPresented: $confirmsUnlink, titleVisibility: .visible) {
-                        Button("Desvincular", role: .destructive) { run { try await pair.unlink() } }
-                    } message: {
-                        Text("«Nosotros» y su lista de pendientes se borran para los dos. Lo que habéis visto juntos se queda en vuestras bibliotecas.")
-                    }
-            } header: {
-                Text("Pareja")
-            } footer: {
-                Text(SharesBooksToggle.explanation)
-            }
-        } else {
-            Section {
-                NavigationLink { InviteView() } label: { Label("Invitar a mi pareja", systemImage: "heart") }
-                NavigationLink { JoinPairView() } label: { Label("Tengo un código", systemImage: "link") }
-            } header: {
-                Text("Pareja")
-            } footer: {
-                Text("Al vincularos aparece la pestaña «Nosotros». Cada uno sigue con su biblioteca.")
-            }
-        }
     }
 
     private func saveName() {
@@ -113,9 +89,93 @@ struct AccountView: View {
     }
 }
 
-/// El botón de Apple. Al entrar recupera la pareja, si ya la tenías.
+/// Tu pareja, desde Perfil: vincularla o, si ya lo está, qué compartes con ella.
+struct PartnerView: View {
+    @Environment(AccountStore.self) private var account
+    @Environment(PairStore.self) private var pair
+    @State private var isWorking = false
+    @State private var error: String?
+    @State private var confirmsUnlink = false
+
+    var body: some View {
+        Form {
+            if let state = pair.state {
+                Section { LabeledContent("Tu pareja", value: pair.partnerName) }
+                Section {
+                    Toggle("Compartir mis libros", systemImage: "book", isOn: Binding { state.sharesBooks } set: { pair.setSharesBooks($0) })
+                        .disabled(state.isLoading)
+                } footer: {
+                    Text(SharesBooksToggle.explanation)
+                }
+                Section {
+                    Button("Desvincular", role: .destructive) { confirmsUnlink = true }
+                        .confirmationDialog("¿Desvincularte de \(pair.partnerName)?", isPresented: $confirmsUnlink, titleVisibility: .visible) {
+                            Button("Desvincular", role: .destructive, action: unlink)
+                        } message: {
+                            Text("«Nosotros» y su lista de pendientes se borran para los dos. Lo que habéis visto juntos se queda en vuestras bibliotecas.")
+                        }
+                }
+            } else {
+                StepHeader(
+                    symbol: "heart.fill", color: .pink, title: "Nosotros",
+                    text: "Una pestaña para los dos: pendientes juntos, lo que veáis juntos y los libros que tenéis en común. Cada uno sigue con su biblioteca."
+                )
+                if account.isSignedIn {
+                    PartnerLinks()
+                } else {
+                    SignInSection(reason: "Para vincularos, los dos necesitáis una cuenta.")
+                }
+            }
+        }
+        .disabled(isWorking)
+        .navigationTitle("Pareja")
+        .navigationBarTitleDisplayMode(.inline)
+        .errorAlert($error)
+        .task { await pair.refresh() }
+    }
+
+    private func unlink() {
+        isWorking = true
+        Task {
+            do { try await pair.unlink() } catch { self.error = error.localizedDescription }
+            isWorking = false
+        }
+    }
+}
+
+/// Las dos maneras de vincularse.
+struct PartnerLinks: View {
+    var onInvite: () -> Void = {}
+
+    var body: some View {
+        Section {
+            NavigationLink { InviteView(onInvite: onInvite) } label: { Label("Invitar a mi pareja", systemImage: "paperplane") }
+        } footer: {
+            Text("Le mandas un enlace y, cuando lo acepte, quedáis vinculados.")
+        }
+        Section {
+            NavigationLink { JoinPairView() } label: { Label("Tengo un código", systemImage: "number") }
+        } footer: {
+            Text("Si tu pareja ya te ha invitado.")
+        }
+    }
+}
+
+/// Por qué hace falta la cuenta, y el botón para entrar.
 struct SignInSection: View {
     let reason: String
+
+    var body: some View {
+        Section {
+            Text(reason)
+            SignInButton()
+        }
+    }
+}
+
+/// El botón de Apple. Al entrar recupera la pareja, si ya la tenías.
+struct SignInButton: View {
+    var onSignIn: () -> Void = {}
     @Environment(AccountStore.self) private var account
     @Environment(PairStore.self) private var pair
     @Environment(\.colorScheme) private var colorScheme
@@ -123,27 +183,27 @@ struct SignInSection: View {
     @State private var error: String?
 
     var body: some View {
-        Section {
-            Text(reason)
-            SignInWithAppleButton(.signIn, onRequest: account.prepare) { result in
-                isWorking = true
-                Task {
-                    do {
-                        if try await account.finish(result) { await pair.refresh() }
-                    } catch {
-                        self.error = (error as? APIError)?.localizedDescription
-                            ?? "Apple no ha podido iniciar sesión. Comprueba que el iPhone tiene tu cuenta de Apple en Ajustes."
+        SignInWithAppleButton(.continue, onRequest: account.prepare) { result in
+            isWorking = true
+            Task {
+                do {
+                    if try await account.finish(result) {
+                        await pair.refresh()
+                        onSignIn()
                     }
-                    isWorking = false
+                } catch {
+                    self.error = (error as? APIError)?.localizedDescription
+                        ?? "Apple no ha podido iniciar sesión. Comprueba que el iPhone tiene tu cuenta de Apple en Ajustes."
                 }
+                isWorking = false
             }
-            .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-            // El botón no cambia de estilo una vez creado.
-            .id(colorScheme)
-            .frame(height: 48)
-            .overlay { if isWorking { ProgressView() } }
-            .disabled(isWorking)
         }
+        .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+        // El botón no cambia de estilo una vez creado.
+        .id(colorScheme)
+        .frame(height: 48)
+        .overlay { if isWorking { ProgressView().tint(colorScheme == .dark ? .black : .white) } }
+        .disabled(isWorking)
         .errorAlert($error)
     }
 }
@@ -163,6 +223,7 @@ struct SharesBooksToggle: View {
 
 /// Tu enlace para vincular a tu pareja.
 private struct InviteView: View {
+    var onInvite: () -> Void = {}
     @Environment(AccountStore.self) private var account
     @Environment(PairStore.self) private var pair
     @Environment(\.dismiss) private var dismiss
@@ -205,6 +266,7 @@ private struct InviteView: View {
                             // Hay que guardarlo aunque no se haya tocado: se lee cuando la otra persona acepte.
                             UserDefaults.standard.set(sharesBooks, forKey: PairStore.sharesBooksKey)
                             invitation = PairInvitation(code: try await account.api.invite())
+                            onInvite()
                         }
                     }
                     .disabled(name.trimmed.isEmpty)
@@ -251,7 +313,7 @@ struct JoinPairView: View {
     var body: some View {
         Form {
             if pair.state != nil, !isWorking {
-                Section { Text("Ya compartes «Nosotros» con \(pair.partnerName). Para aceptar otra invitación, desvincúlate antes en Ajustes > Cuenta y pareja.") }
+                Section { Text("Ya compartes «Nosotros» con \(pair.partnerName). Para aceptar otra invitación, desvincúlate antes en Perfil > Pareja.") }
             } else if !account.isSignedIn {
                 SignInSection(reason: "Te han invitado a compartir «Nosotros»: pendientes juntos, lo que veáis juntos y los libros que tenéis en común. Entra con tu cuenta de Apple para aceptar.")
             } else if let inviter {

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Cifras de la pestaña Estadísticas. Con `year` solo cuenta lo terminado ese año; lo que no tiene fecha de fin (Goodreads no siempre la trae) solo cuenta en «Siempre».
+/// Cifras de Estadísticas, en Perfil. Con `year` solo cuenta lo terminado ese año; lo que no tiene fecha de fin (Goodreads no siempre la trae) solo cuenta en «Siempre».
 struct LibraryStats {
     let finished: [Entry]
     let year: Int?

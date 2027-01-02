@@ -188,7 +188,7 @@ enum APIError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .offline: "No hay conexión. Prueba cuando vuelvas a tener internet."
-        case .signedOut: "Tu sesión ha caducado. Vuelve a entrar en Ajustes > Cuenta y pareja."
+        case .signedOut: "Tu sesión ha caducado. Vuelve a entrar desde Perfil."
         case .noPair: "Ya no estáis vinculados."
         case .noInvitation: "Ese código no existe o ha caducado. Pide otro."
         case .ownInvitation: "Es tu propia invitación: tiene que abrirla la otra persona."

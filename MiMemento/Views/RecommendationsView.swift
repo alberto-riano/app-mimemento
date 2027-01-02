@@ -4,7 +4,6 @@ import SwiftUI
 /// Lo que te recomienda la gente: quién fue y qué nota le ponen los demás.
 struct RecommendationsView: View {
     @Environment(\.modelContext) private var context
-    @Environment(FriendsStore.self) private var friends
     @Query private var entries: [Entry]
     @AppStorage("recommendationsOrder") private var order = Recommendations.Order.rating
     @State private var adding: MediaKind?
@@ -30,12 +29,6 @@ struct RecommendationsView: View {
             .navigationTitle("Recomendadas")
             .navigationDestination(for: Entry.self) { EntryDetailView(entry: $0) }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink { FriendsView() } label: {
-                        Label("Amigos", systemImage: friends.requestCount > 0 ? "person.2.badge.plus.fill" : "person.2")
-                    }
-                    .accessibilityValue(friends.requestCount > 0 ? "\(friends.requestCount) solicitudes" : "")
-                }
                 ToolbarItem(placement: .topBarLeading) {
                     Menu("Ordenar", systemImage: "arrow.up.arrow.down") {
                         Picker("Ordenar", selection: $order) {
@@ -164,5 +157,5 @@ struct RecommendationSection: View {
 }
 
 #Preview {
-    RecommendationsView().environment(AccountStore.shared).environment(PairStore.preview).environment(FriendsStore.shared).modelContainer(AppDatabase.preview)
+    RecommendationsView().environment(PairStore.preview).modelContainer(AppDatabase.preview)
 }

@@ -8,6 +8,10 @@ struct RootView: View {
     @State private var account = AccountStore.shared
     @State private var pair = PairStore.shared
     @State private var friends = FriendsStore.shared
+    @AppStorage(SetupStep.welcomeSeenKey) private var hasSeenWelcome = false
+    @State private var showsWelcome = false
+    /// Las solicitudes sin contestar. Va aparte porque, si cambia a la vez que desaparece «Nosotros», iOS deja puesto el número anterior.
+    @State private var badge = 0
 
     var body: some View {
         TabView {
@@ -19,8 +23,8 @@ struct RootView: View {
                 Tab("Nosotros", systemImage: "heart.fill") { NosotrosView() }
             }
             Tab("Recomendadas", systemImage: "person.2.fill") { RecommendationsView() }
-                .badge(friends.requestCount)
-            Tab("Estadísticas", systemImage: "chart.bar.fill") { StatsView() }
+            Tab("Perfil", systemImage: "person.crop.circle.fill") { ProfileView() }
+                .badge(badge)
         }
         .environment(celebration)
         .environment(account)
@@ -58,10 +62,30 @@ struct RootView: View {
             .environment(account)
             .environment(pair)
         }
+        .fullScreenCover(isPresented: $showsWelcome) {
+            SetupView(start: .account)
+                .environment(account)
+                .environment(pair)
+                .environment(friends)
+        }
+        .task { await welcome() }
+        .task(id: friends.requestCount) {
+            try? await Task.sleep(for: .seconds(0.3))
+            if !Task.isCancelled { badge = friends.requestCount }
+        }
         .alert("Nosotros", isPresented: Binding { pair.message != nil } set: { if !$0 { pair.message = nil } }) {
         } message: {
             Text(pair.message ?? "")
         }
+    }
+
+    /// La bienvenida, una sola vez y solo sin cuenta. Si la app se ha abierto con una invitación, manda la invitación.
+    private func welcome() async {
+        guard !hasSeenWelcome, !account.isSignedIn else { return }
+        try? await Task.sleep(for: .seconds(0.5))
+        guard !Task.isCancelled, pair.invitation == nil else { return }
+        hasSeenWelcome = true
+        showsWelcome = true
     }
 
     /// Una invitación. Si hay otra hoja abierta, se cierra antes: iOS no enseña dos a la vez.
