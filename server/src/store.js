@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { Social } from './social.js';
 
 const DAY = 86_400_000;
 export const INVITE_DAYS = 7;
@@ -22,7 +23,7 @@ const hash = (text) => createHash('sha256').update(text).digest('hex');
 
 /**
  * Los datos. La biblioteca de cada uno no está aquí: solo la cuenta, con quién está vinculada y lo que comparten.
- * `users` no sabe nada de parejas, así que seguir a gente será otra tabla entre usuarios.
+ * `users` no sabe nada de parejas ni de amigos, que van en `social.js`.
  */
 export class Store {
   constructor(path, now = Date.now) {
@@ -58,6 +59,7 @@ export class Store {
       CREATE INDEX IF NOT EXISTS records_seq ON records(pair_id, seq);
     `);
     this.statements = new Map();
+    this.social = new Social(this);
   }
 
   sql(text) {
@@ -111,24 +113,31 @@ export class Store {
 
   me(userID) {
     const { name } = this.sql('SELECT name FROM users WHERE id = ?').get(userID);
+    const profile = this.social.profile(userID);
     const member = this.membership(userID);
-    if (!member) return { id: userID, name, pair: null };
+    if (!member) return { id: userID, name, pair: null, profile };
     const partner = this.sql(
       'SELECT u.name FROM pair_members m JOIN users u ON u.id = m.user_id WHERE m.pair_id = ? AND m.user_id <> ?'
     ).get(member.pair_id, userID);
-    return { id: userID, name, pair: { id: member.pair_id, role: member.role, partnerName: partner?.name ?? '' } };
+    return { id: userID, name, pair: { id: member.pair_id, role: member.role, partnerName: partner?.name ?? '' }, profile };
   }
 
-  rename(userID, name) { this.sql('UPDATE users SET name = ? WHERE id = ?').run(name, userID); }
+  rename(userID, name) {
+    this.transaction(() => {
+      this.sql('UPDATE users SET name = ? WHERE id = ?').run(name, userID);
+      this.social.renamed(userID, name);
+    });
+  }
 
   appleRefresh(userID) { return this.sql('SELECT apple_refresh FROM users WHERE id = ?').get(userID)?.apple_refresh ?? null; }
 
-  /** Borra la cuenta y, si tenía pareja, lo que compartían. */
+  /** Borra la cuenta con su perfil y, si tenía pareja, lo que compartían. */
   deleteUser(userID) {
     this.transaction(() => {
       const member = this.membership(userID);
       if (member) this.sql('DELETE FROM pairs WHERE id = ?').run(member.pair_id);
       this.sql('DELETE FROM users WHERE id = ?').run(userID);
+      this.social.clearUnseen();
     });
   }
 

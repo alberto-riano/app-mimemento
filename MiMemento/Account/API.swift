@@ -8,9 +8,22 @@ struct Me: Codable, Equatable, Sendable {
         var partnerName: String
     }
 
+    /// Lo que ven tus amigos. `nil` si no has creado un @usuario, que es opcional.
+    struct Profile: Codable, Equatable, Sendable {
+        var username: String
+        var sharesBooks: Bool
+        var sharesScreen: Bool
+        /// La versión de lo que hay en el servidor. `nil` si no hay nada.
+        var shelf: String?
+        var followers = 0
+        /// Solicitudes sin contestar.
+        var requests = 0
+    }
+
     var id: String
     var name: String
     var pair: Pair?
+    var profile: Profile?
 }
 
 struct SignInRequest: Encodable, Sendable {
@@ -64,6 +77,57 @@ struct SyncResponse: Decodable, Sendable {
     var more = false
 }
 
+struct ProfileRequest: Encodable, Equatable, Sendable {
+    var username: String
+    var sharesBooks: Bool
+    var sharesScreen: Bool
+}
+
+/// Alguien con @usuario y lo que hay entre vosotros.
+struct Person: Codable, Hashable, Identifiable, Sendable {
+    enum Follow: String, Codable, Sendable { case requested, accepted }
+
+    var id: String
+    var username: String
+    var name: String
+    /// Si le sigues.
+    var following: Follow?
+    /// Si te sigue.
+    var follower: Follow?
+
+    var displayName: String { name.isEmpty ? "@\(username)" : name }
+}
+
+struct People: Codable, Equatable, Sendable {
+    var following: [Person] = []
+    var requests: [Person] = []
+    var followers: [Person] = []
+    var blocked: [Person] = []
+}
+
+/// Lo que ha cambiado de lo que enseñas a tus amigos.
+struct ShelfRequest: Encodable, Sendable {
+    struct Save: Encodable, Sendable {
+        var id: String
+        var section: String
+        var item: String
+    }
+
+    /// La versión que teníamos. Con `reset` da igual: se empieza de cero.
+    var base: String?
+    var reset = false
+    var saves: [Save] = []
+    var deletes: [String] = []
+}
+
+/// Una página de lo que enseña alguien a quien sigues.
+struct ShelfPage: Decodable, Sendable {
+    var sharesBooks: Bool
+    var sharesScreen: Bool
+    var items: [String]
+    var next: String?
+}
+
 /// El servidor de MiMemento. En los tests se cambia por uno de mentira.
 @MainActor
 protocol API: AnyObject {
@@ -81,10 +145,28 @@ protocol API: AnyObject {
     func accept(code: String) async throws -> Me
     func unlink() async throws
     func sync(_ request: SyncRequest) async throws -> SyncResponse
+
+    // Amigos
+    func saveProfile(_ request: ProfileRequest) async throws -> Me
+    func deleteProfile() async throws -> Me
+    func search(_ query: String) async throws -> [Person]
+    func people() async throws -> People
+    func follow(_ id: String) async throws
+    /// Dejar de seguir o retirar la solicitud.
+    func unfollow(_ id: String) async throws
+    func acceptFollower(_ id: String) async throws
+    /// Rechazar la solicitud o quitar a quien ya te seguía.
+    func removeFollower(_ id: String) async throws
+    func block(_ id: String) async throws
+    func unblock(_ id: String) async throws
+    /// Devuelve la versión nueva.
+    func saveShelf(_ request: ShelfRequest) async throws -> String
+    func shelf(of id: String, after: String?) async throws -> ShelfPage
 }
 
 enum APIError: LocalizedError, Equatable {
     case offline, signedOut, noPair, noInvitation, ownInvitation, alreadyPaired, appleRejected, tooMany, server
+    case usernameTaken, badUsername, noPerson, tooManyRequests, staleShelf
 
     init(status: Int, code: String?) {
         self = switch code {
@@ -94,6 +176,11 @@ enum APIError: LocalizedError, Equatable {
         case "own_invitation": .ownInvitation
         case "already_paired": .alreadyPaired
         case "bad_apple_token": .appleRejected
+        case "username_taken": .usernameTaken
+        case "bad_username": .badUsername
+        case "no_person", "no_request": .noPerson
+        case "too_many_requests": .tooManyRequests
+        case "stale_shelf", "no_followers", "no_profile": .staleShelf
         default: status == 429 ? .tooMany : .server
         }
     }
@@ -108,6 +195,11 @@ enum APIError: LocalizedError, Equatable {
         case .alreadyPaired: "Uno de los dos ya está vinculado con otra persona."
         case .appleRejected: "Apple no ha confirmado tu cuenta. Prueba otra vez."
         case .tooMany: "Demasiados intentos seguidos. Espera un minuto."
+        case .usernameTaken: "Ese @usuario ya está cogido. Prueba con otro."
+        case .badUsername: "El @usuario tiene que empezar por una letra y llevar de 3 a 20 letras sin tildes, números o guiones bajos."
+        case .noPerson: "Ya no está disponible. Actualiza la lista."
+        case .tooManyRequests: "Tienes demasiadas solicitudes sin contestar. Espera a que te acepten alguna o retíralas."
+        case .staleShelf: "Algo ha cambiado en tu cuenta. Prueba otra vez."
         case .server: "El servidor no responde bien ahora mismo. Prueba en un rato."
         }
     }
@@ -133,6 +225,10 @@ final class HTTPAPI: API {
     private struct Name: Encodable { var name: String }
     private struct Code: Decodable { var code: String }
     private struct Inviter: Decodable { var inviter: String }
+    private struct Query: Encodable { var query: String }
+    private struct Found: Decodable { var people: [Person] }
+    private struct After: Encodable { var after: String }
+    private struct Shelf: Decodable { var shelf: String }
 
     func signIn(_ request: SignInRequest) async throws -> SignInResponse { try await send("POST", "v1/auth/apple", request) }
     func signOut() async throws { let _: Empty = try await send("DELETE", "v1/session") }
@@ -145,6 +241,21 @@ final class HTTPAPI: API {
     func accept(code: String) async throws -> Me { try await send("POST", "v1/invites/\(code)/accept") }
     func unlink() async throws { let _: Empty = try await send("DELETE", "v1/pair") }
     func sync(_ request: SyncRequest) async throws -> SyncResponse { try await send("POST", "v1/pair/sync", request) }
+
+    func saveProfile(_ request: ProfileRequest) async throws -> Me { try await send("PUT", "v1/profile", request) }
+    func deleteProfile() async throws -> Me { try await send("DELETE", "v1/profile") }
+    func search(_ query: String) async throws -> [Person] { (try await send("POST", "v1/search", Query(query: query)) as Found).people }
+    func people() async throws -> People { try await send("GET", "v1/people") }
+    func follow(_ id: String) async throws { let _: Empty = try await send("PUT", "v1/people/\(id)/follow") }
+    func unfollow(_ id: String) async throws { let _: Empty = try await send("DELETE", "v1/people/\(id)/follow") }
+    func acceptFollower(_ id: String) async throws { let _: Empty = try await send("PUT", "v1/people/\(id)/follower") }
+    func removeFollower(_ id: String) async throws { let _: Empty = try await send("DELETE", "v1/people/\(id)/follower") }
+    func block(_ id: String) async throws { let _: Empty = try await send("PUT", "v1/people/\(id)/block") }
+    func unblock(_ id: String) async throws { let _: Empty = try await send("DELETE", "v1/people/\(id)/block") }
+    func saveShelf(_ request: ShelfRequest) async throws -> String { (try await send("POST", "v1/shelf", request) as Shelf).shelf }
+    func shelf(of id: String, after: String?) async throws -> ShelfPage {
+        try await send("POST", "v1/people/\(id)/shelf", After(after: after ?? ""))
+    }
 
     private func send<Response: Decodable>(_ method: String, _ path: String, _ body: (any Encodable)? = nil) async throws -> Response {
         var request = URLRequest(url: base.appending(path: path))

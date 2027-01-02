@@ -7,6 +7,7 @@ struct RootView: View {
     @State private var celebration = FinishCelebration()
     @State private var account = AccountStore.shared
     @State private var pair = PairStore.shared
+    @State private var friends = FriendsStore.shared
 
     var body: some View {
         TabView {
@@ -18,11 +19,13 @@ struct RootView: View {
                 Tab("Nosotros", systemImage: "heart.fill") { NosotrosView() }
             }
             Tab("Recomendadas", systemImage: "person.2.fill") { RecommendationsView() }
+                .badge(friends.requestCount)
             Tab("Estadísticas", systemImage: "chart.bar.fill") { StatsView() }
         }
         .environment(celebration)
         .environment(account)
         .environment(pair)
+        .environment(friends)
         .overlay {
             if let party = celebration.party {
                 CelebrationView(party: party) { withAnimation(.easeOut(duration: 0.3)) { celebration.end() } }
@@ -30,12 +33,18 @@ struct RootView: View {
             }
         }
         .task { CoverFinder.shared.reviewOldCovers(in: context) }
-        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in pair.libraryChanged() }
+        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
+            pair.libraryChanged()
+            friends.libraryChanged()
+        }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
                 pair.publish()
-                Task { await pair.refresh() }
+                Task {
+                    await pair.refresh()
+                    await friends.sync()
+                }
             case .background: pair.publish()
             default: break
             }

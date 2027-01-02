@@ -24,14 +24,14 @@ struct AccountView: View {
                 } header: {
                     Text("Tu nombre")
                 } footer: {
-                    Text("Es el que verá tu pareja.")
+                    Text("Es el que verá tu pareja y, si creas un @usuario, quien te busque en Amigos.")
                 }
                 partner
                 Section {
                     Button("Cerrar sesión") { confirmsSignOut = true }
                     Button("Eliminar cuenta", role: .destructive) { confirmsDelete = true }
                 } footer: {
-                    Text("Tu biblioteca se queda en este iPhone en los dos casos. Al eliminar la cuenta se borra también lo que compartes con tu pareja.")
+                    Text("Tu biblioteca se queda en este iPhone en los dos casos. Al eliminar la cuenta se borra también lo que compartes con tu pareja y con tus amigos.")
                 }
             } else {
                 SignInSection(reason: "Con una cuenta puedes vincularte con tu pareja y compartir «Nosotros»: pendientes juntos, lo que veáis juntos y los libros que tenéis en común. Es opcional: sin ella, la app funciona igual.")
@@ -39,7 +39,7 @@ struct AccountView: View {
             Section {
                 Link("Política de privacidad", destination: HTTPAPI.site.appending(path: "privacidad"))
             } footer: {
-                Text("Tu biblioteca se guarda en este iPhone. Al servidor solo va tu nombre y lo que compartes con tu pareja.")
+                Text("Tu biblioteca se guarda en este iPhone. Al servidor solo va tu nombre y lo que compartes con tu pareja o con tus amigos.")
             }
         }
         .disabled(isWorking)
@@ -57,7 +57,7 @@ struct AccountView: View {
         .confirmationDialog("¿Eliminar tu cuenta?", isPresented: $confirmsDelete, titleVisibility: .visible) {
             Button("Eliminar cuenta", role: .destructive) { run { try await pair.deleteAccount() } }
         } message: {
-            Text("No se puede deshacer. Se borra tu cuenta y, si tienes pareja vinculada, «Nosotros» para los dos.")
+            Text("No se puede deshacer. Se borra tu cuenta con tu @usuario y tus amigos y, si tienes pareja vinculada, «Nosotros» para los dos.")
         }
     }
 
@@ -332,7 +332,7 @@ extension View {
     }
 }
 
-private extension String {
+extension String {
     var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 }
 

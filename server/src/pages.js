@@ -26,7 +26,7 @@ export const invite = (code) => page('Invitación a MiMemento', `<h1>Te invitan 
 <p class="muted">Hace falta tener la app instalada. La invitación sirve para una sola persona y caduca a los 7 días.</p>`);
 
 export const privacy = (contact) => page('Privacidad en MiMemento', `<h1>Política de privacidad</h1>
-<p class="muted">Última actualización: 31 de diciembre de 2026</p>
+<p class="muted">Última actualización: 2 de enero de 2027</p>
 <p>MiMemento funciona sin cuenta. Mientras no crees una, tu biblioteca se guarda solo en tu iPhone y no llega a nuestro servidor.</p>
 <h2>Si creas una cuenta</h2>
 <p>Entras con Apple. Guardamos un identificador que Apple crea para esta app y el nombre que elijas. No pedimos ni guardamos tu correo.</p>
@@ -37,11 +37,18 @@ export const privacy = (contact) => page('Privacidad en MiMemento', `<h1>Políti
 <li>la nota que cada uno le pone a lo que habéis visto juntos;</li>
 <li>si dejas activado «Compartir mis libros», los que estás leyendo, con la página, y los que has terminado, con la nota.</li>
 </ul>
-<p>Tus reseñas, tus pendientes, lo abandonado y el resto de tu biblioteca no salen del iPhone.</p>
+<h2>Si creas un @usuario para tus amigos</h2>
+<p>Es opcional y aparte de la cuenta. Quien tenga también un @usuario puede encontrarte por él o por tu nombre, y ve solo esas dos cosas. Para ver algo más te lo tiene que pedir y tú aceptarlo. Guardamos:</p>
+<ul>
+<li>tu @usuario, a quién sigues, quién te sigue, las solicitudes sin contestar y a quién bloqueas;</li>
+<li>de lo que has terminado, la ficha (título, autoría, año y portada) y tu nota. Eliges si compartes los libros, las pelis, series y teatro, las dos cosas o ninguna.</li>
+</ul>
+<p>Lo que has terminado solo se guarda mientras te siga alguien a quien hayas aceptado, y solo lo ven esas personas. Si dejas de compartir algo o te quedas sin seguidores, se borra.</p>
+<p>En ningún caso salen del iPhone tus reseñas ni lo abandonado. Tus pendientes, lo que tienes a medias y las fechas no los ven tus amigos.</p>
 <h2>Dónde está y quién lo ve</h2>
-<p>En un servidor de Amazon Web Services en España, con la conexión cifrada. Lo compartido lo ve tu pareja. No vendemos datos, no hay publicidad y no usamos herramientas de seguimiento. El servidor apunta temporalmente las direcciones IP de las conexiones por seguridad.</p>
+<p>En un servidor de Amazon Web Services en España, con la conexión cifrada. Lo que compartes en «Nosotros» lo ve tu pareja, y lo que compartes con tus amigos, quienes hayas aceptado. No vendemos datos, no hay publicidad y no usamos herramientas de seguimiento. El servidor apunta temporalmente las direcciones IP de las conexiones por seguridad.</p>
 <h2>Otros servicios</h2>
 <p>Para buscar títulos y portadas, la app consulta directamente a TMDB, Open Library y Apple Books. Si importas de Goodreads, abres su web dentro de la app.</p>
 <h2>Borrar tus datos</h2>
-<p>Al desvincular a tu pareja se borra lo que compartíais. Con «Eliminar cuenta», en Ajustes, se borran además tu cuenta y tu nombre. Se borra en el momento, y de las copias de seguridad desaparece en 14 días como mucho. Tu biblioteca se queda en tu iPhone.</p>
+<p>Al desvincular a tu pareja se borra lo que compartíais. Al quitar tu perfil de Amigos se borran tu @usuario, tus seguidores, a quién sigues y lo que compartías con ellos. Con «Eliminar cuenta», en Ajustes, se borra todo lo anterior, además de tu cuenta y tu nombre. Se borra en el momento, y de las copias de seguridad desaparece en 14 días como mucho. Tu biblioteca se queda en tu iPhone.</p>
 ${contact ? `<h2>Contacto</h2><p>Para preguntar por tus datos o ejercer tus derechos: <a href="mailto:${contact}">${contact}</a>.</p>` : ''}`);

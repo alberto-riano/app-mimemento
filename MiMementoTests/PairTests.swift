@@ -13,6 +13,9 @@ final class FakeServer {
     var rows: [String: Row] = [:]
     var version = 0
     var isDown = false
+    /// Lo que enseña cada uno a sus amigos. Quién sigue a quién lo prueban los tests del servidor.
+    var shelves: [String: [String: String]] = [:]
+    var shelfRequests: [ShelfRequest] = []
     /// Cuántos registros caben en cada respuesta.
     var pageSize = 500
 
@@ -89,6 +92,50 @@ final class FakeAPI: API {
     }
 
     func unlink() async throws { server.unlink(try user().id) }
+
+    func saveProfile(_ request: ProfileRequest) async throws -> Me {
+        let id = try user().id
+        let old = server.users[id]?.profile
+        server.users[id]?.profile = .init(
+            username: request.username, sharesBooks: request.sharesBooks, sharesScreen: request.sharesScreen,
+            shelf: old?.shelf, followers: old?.followers ?? 0, requests: old?.requests ?? 0
+        )
+        return try user()
+    }
+
+    func deleteProfile() async throws -> Me {
+        let id = try user().id
+        server.users[id]?.profile = nil
+        server.shelves[id] = nil
+        return try user()
+    }
+
+    func saveShelf(_ request: ShelfRequest) async throws -> String {
+        let me = try user()
+        guard let profile = me.profile, profile.followers > 0, request.reset || request.base == profile.shelf else { throw APIError.staleShelf }
+        server.shelfRequests.append(request)
+        var shelf = request.reset ? [:] : server.shelves[me.id] ?? [:]
+        for save in request.saves { shelf[save.id] = save.item }
+        for id in request.deletes { shelf[id] = nil }
+        server.shelves[me.id] = shelf
+        let version = UUID().uuidString
+        server.users[me.id]?.profile?.shelf = version
+        return version
+    }
+
+    func shelf(of id: String, after: String?) async throws -> ShelfPage {
+        _ = try user()
+        return ShelfPage(sharesBooks: true, sharesScreen: true, items: Array((server.shelves[id] ?? [:]).values))
+    }
+
+    func search(_ query: String) async throws -> [Person] { [] }
+    func people() async throws -> People { People() }
+    func follow(_ id: String) async throws {}
+    func unfollow(_ id: String) async throws {}
+    func acceptFollower(_ id: String) async throws {}
+    func removeFollower(_ id: String) async throws {}
+    func block(_ id: String) async throws {}
+    func unblock(_ id: String) async throws {}
 
     func sync(_ request: SyncRequest) async throws -> SyncResponse {
         guard try user().pair?.id == request.pair else { throw APIError.noPair }

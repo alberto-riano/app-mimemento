@@ -39,6 +39,7 @@ Compila, firma y sube la app. La primera vez hay que crear la app en App Store C
 - **Portadas de los libros**: se buscan por título y autor en Apple Books España, que tiene las de la editorial. Si no están, en Open Library, descartando las imágenes que no parecen portadas (capturas de pantalla). Con «Cambiar portada», en la ficha, se elige otra a mano.
 - **Nosotros**: una pestaña que solo aparece con una pareja vinculada. Tiene una lista de pendientes común, «La vimos juntos» (se apunta en las dos bibliotecas y cada uno pone su nota) y los libros: qué está leyendo el otro y, cuando lo habéis acabado los dos, las dos notas. Cada uno sigue con su biblioteca. Las reseñas, las fechas, los pendientes y los abandonados no se comparten.
 - **Cuenta y pareja**: en Ajustes. Se entra con Apple, y a la pareja se la invita con un enlace o un código de 8 caracteres. Desvincular borra «Nosotros» para los dos y deja las bibliotecas como están. También se puede cerrar sesión o eliminar la cuenta.
+- **Amigos**: en Recomendadas (arriba a la izquierda) y en Ajustes. Es opcional y va aparte de la pareja: eliges un @usuario, buscas a gente por su @usuario o su nombre y pides seguirla. Cada uno acepta o rechaza a quien le quiere seguir, y se puede quitar o bloquear. De quien te acepta ves lo que ha terminado y su nota, al lado de la tuya si también lo tienes. Cada uno elige si enseña los libros, las pelis y series, o nada; las reseñas, las fechas, los pendientes, lo que está a medias y lo abandonado no se enseñan. No hay avisos: el número de solicitudes sale en la pestaña al abrir la app.
 - **Ajustes**: en el engranaje de Estadísticas.
 - **Importar de Goodreads**: en Ajustes. Abre la exportación de Goodreads dentro de la app y recoge el CSV al tocar su enlace; también se puede hacer pegando el CSV de <https://www.goodreads.com/review/import> (el archivo con Compartir > Copiar, su contenido, o la tabla copiada de Numbers o Excel) o eligiendo el archivo. Trae estado, nota (las estrellas por dos), reseña, páginas y fechas, y busca las portadas. Repetirla no duplica libros.
 - **Copia de seguridad**: en Ajustes se exporta toda la biblioteca a un JSON y se importa sin duplicar.
@@ -57,7 +58,9 @@ Está en <https://mimemento.trackaria.com>, en la EC2 de trackaria.com, que tamb
   - `CONTACT_EMAIL`: el correo que sale en la política de privacidad.
   - `APPLE_KEY_ID` y `APPLE_KEY_FILE`: la clave de «Sign in with Apple» (.p8) para revocar el permiso al eliminar una cuenta. Apple lo exige para publicar en la App Store. Sin ella se puede entrar y eliminar la cuenta igualmente.
 
-El servidor guarda la cuenta (el identificador que da Apple y el nombre), las parejas y lo que comparten. No mira dentro de cada elemento: comprueba de quién es, y en la lista común gana el último cambio. En la app, `MiMemento/Account` habla con él y `MiMemento/Pair` guarda la copia local en `Nosotros.json`, aparte de la biblioteca. Las cuentas no dependen de las parejas, así que seguir a gente se puede añadir con otra tabla.
+El servidor guarda la cuenta (el identificador que da Apple y el nombre), las parejas y lo que comparten, y los @usuarios con a quién siguen y lo que enseñan. No mira dentro de cada elemento: comprueba de quién es, y en la lista común gana el último cambio. En la app, `MiMemento/Account` habla con él y `MiMemento/Pair` guarda la copia local en `Nosotros.json`, aparte de la biblioteca. 
+
+Los amigos van en `server/src/social.js`, con sus propias tablas (`profiles`, `follows`, `blocks` y `shelf`), y en la app, en `MiMemento/Friends`. Lo que se enseña solo se guarda en el servidor mientras haya algún seguidor aceptado: al quedarse sin ninguno, al dejar de compartir una parte o al quitar el perfil se borra. Cada subida lleva la versión anterior; si no coincide (otro iPhone, o se ha borrado), la app lo manda todo de nuevo. Las portadas de los amigos solo se cargan si son de TMDB, Open Library o Apple.
 
 ## Tests
 
@@ -66,6 +69,6 @@ xcodebuild test -project MiMemento.xcodeproj -scheme MiMemento -destination 'pla
 cd server && npm test
 ```
 
-Con `server/test/app.sh` delante de `xcodebuild test`, la app se prueba también contra el servidor, en marcha en el Mac con dos cuentas de prueba.
+Con `server/test/app.sh` delante de `xcodebuild test`, la app se prueba también contra el servidor, en marcha en el Mac con cuatro cuentas de prueba.
 
 Esta app usa la API de TMDB, pero TMDB no la avala ni la certifica.

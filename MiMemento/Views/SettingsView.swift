@@ -18,10 +18,13 @@ struct SettingsView: View {
             Form {
                 Section {
                     NavigationLink { AccountView() } label: {
-                        LabeledContent { Text(accountStatus) } label: { Label("Cuenta y pareja", systemImage: "person.2") }
+                        LabeledContent { Text(accountStatus) } label: { Label("Cuenta y pareja", systemImage: "heart") }
+                    }
+                    NavigationLink { FriendsView() } label: {
+                        LabeledContent { Text(account.me?.profile.map { "@\($0.username)" } ?? "Sin @usuario") } label: { Label("Amigos", systemImage: "person.2") }
                     }
                 } footer: {
-                    Text("Opcional: para compartir pendientes y lecturas con tu pareja.")
+                    Text("Opcional: para compartir pendientes y lecturas con tu pareja, o tus notas con tus amigos.")
                 }
 
                 Section {
@@ -147,5 +150,5 @@ struct BackupDocument: FileDocument {
 }
 
 #Preview {
-    SettingsView().environment(AccountStore.shared).environment(PairStore.preview).modelContainer(AppDatabase.preview)
+    SettingsView().environment(AccountStore.shared).environment(FriendsStore.shared).environment(PairStore.preview).modelContainer(AppDatabase.preview)
 }

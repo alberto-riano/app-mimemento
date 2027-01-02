@@ -5,7 +5,9 @@ import * as pages from './pages.js';
 const MAX_BODY = 2_000_000;
 const MAX_ITEM = 16_000;
 const MAX_BATCH = 200;
+const MAX_SHELF_ITEM = 2_000;
 const CODE = /^[2-9A-HJKMNP-Z]{8}$/;
+const USERNAME = /^[a-z][a-z0-9_]{2,19}$/;
 
 const invalid = () => new APIError(400, 'bad_request');
 const text = (value, max, { empty = false } = {}) => {
@@ -20,10 +22,19 @@ const list = (value) => {
   if (!Array.isArray(value) || value.length > MAX_BATCH) throw invalid();
   return value;
 };
+const boolean = (value) => {
+  if (typeof value !== 'boolean') throw invalid();
+  return value;
+};
 /** El nombre va tal cual: es la clave del registro. */
 const recordName = (value) => {
   text(value, 300);
   return value;
+};
+const username = (value) => {
+  const name = text(value, 50).replace(/^@/, '').toLowerCase();
+  if (!USERNAME.test(name)) throw new APIError(400, 'bad_username');
+  return name;
 };
 const inviteCode = (value) => {
   const code = value.toUpperCase();
@@ -48,6 +59,8 @@ async function readJSON(request) {
 
 export function createApp({ store, apple, appID, contact = '' }) {
   const association = JSON.stringify({ applinks: { details: [{ appIDs: [appID], components: [{ '/': '/i/*' }] }] } });
+
+  const { social } = store;
 
   const user = (request) => {
     const token = /^Bearer (\S+)$/.exec(request.headers.authorization ?? '')?.[1];
@@ -103,13 +116,52 @@ export function createApp({ store, apple, appID, contact = '' }) {
         version: save.version == null ? null : integer(save.version)
       }));
       return store.sync(id, text(body.pair, 50), integer(body.cursor), saves, list(body.deletes).map(recordName));
+    },
+
+    'PUT /v1/profile': async (request) => {
+      const { id } = user(request);
+      const body = await readJSON(request);
+      social.saveProfile(id, { username: username(body.username), sharesBooks: boolean(body.sharesBooks), sharesScreen: boolean(body.sharesScreen) });
+      return store.me(id);
+    },
+    'DELETE /v1/profile': (request) => {
+      const { id } = user(request);
+      social.deleteProfile(id);
+      return store.me(id);
+    },
+    // Con POST para que lo que se busca no quede en los registros.
+    'POST /v1/search': async (request) => {
+      const { id } = user(request);
+      return { people: social.search(id, text((await readJSON(request)).query, 60)) };
+    },
+    'GET /v1/people': (request) => social.people(user(request).id),
+    'PUT /v1/people/:id/follow': (request, other) => social.follow(user(request).id, other),
+    'DELETE /v1/people/:id/follow': (request, other) => social.unfollow(user(request).id, other),
+    'PUT /v1/people/:id/follower': (request, other) => social.accept(user(request).id, other),
+    'DELETE /v1/people/:id/follower': (request, other) => social.unfollow(other, user(request).id),
+    'PUT /v1/people/:id/block': (request, other) => social.block(user(request).id, other),
+    'DELETE /v1/people/:id/block': (request, other) => social.unblock(user(request).id, other),
+    'POST /v1/people/:id/shelf': async (request, other) => {
+      const { id } = user(request);
+      return social.shelf(id, other, text((await readJSON(request)).after ?? '', 50, { empty: true }));
+    },
+    'POST /v1/shelf': async (request) => {
+      const { id } = user(request);
+      const body = await readJSON(request);
+      const saves = list(body.saves).map((save) => {
+        if (save?.section !== 'books' && save?.section !== 'screen') throw invalid();
+        return { id: text(save.id, 50), section: save.section, item: text(save.item, MAX_SHELF_ITEM) };
+      });
+      return social.saveShelf(id, { base: body.base ?? null, reset: boolean(body.reset), saves, deletes: list(body.deletes).map((name) => text(name, 50)) });
     }
   };
 
+  /** Las rutas con un código o una persona dentro. */
   const route = (method, path) => {
     const code = /^\/v1\/invites\/([^/]+)(\/accept)?$/.exec(path);
-    const key = code ? `${method} /v1/invites/:code${code[2] ?? ''}` : `${method} ${path}`;
-    return Object.hasOwn(api, key) ? { key, handler: api[key], code: code?.[1] } : null;
+    const person = /^\/v1\/people\/([0-9a-f-]{36})(\/[a-z]+)$/.exec(path);
+    const key = code ? `${method} /v1/invites/:code${code[2] ?? ''}` : person ? `${method} /v1/people/:id${person[2]}` : `${method} ${path}`;
+    return Object.hasOwn(api, key) ? { key, handler: api[key], code: (code ?? person)?.[1] } : null;
   };
 
   const web = (path) => {

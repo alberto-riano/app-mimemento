@@ -209,3 +209,153 @@ test('las páginas públicas', async () => {
   assert.match((await get('/.well-known/apple-app-site-association'))[1], /TEAM\.com\.albertoriano\.mimemento/);
   assert.equal((await get('/health'))[1], 'ok');
 });
+
+// Amigos
+
+async function friend(sub, username, { name = sub, sharesBooks = true, sharesScreen = true } = {}) {
+  const token = await account(sub, name);
+  const me = await call('PUT', '/v1/profile', token, { username, sharesBooks, sharesScreen });
+  assert.equal(me.status, 200);
+  return { token, id: me.id, username };
+}
+const follow = (a, b) => call('PUT', `/v1/people/${b.id}/follow`, a.token);
+const accept = (a, b) => call('PUT', `/v1/people/${b.id}/follower`, a.token);
+const shelfOf = (a, b, after) => call('POST', `/v1/people/${b.id}/shelf`, a.token, { after });
+const search = async (a, query) => (await call('POST', '/v1/search', a.token, { query })).people.map(({ username }) => username);
+const put = (a, base, saves, { reset = false, deletes = [] } = {}) => call('POST', '/v1/shelf', a.token, { base, reset, saves, deletes });
+const item = (id, section = 'books') => ({ id, section, item: `item ${id}` });
+const rows = (table, column, value) => store.db.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${column} = ?`).get(value).n;
+
+test('el @usuario es único, sin mayúsculas, y hasta crearlo nadie te encuentra', async () => {
+  const token = await account('u1', 'Úrsula Pérez');
+  assert.equal((await call('GET', '/v1/me', token)).profile, null);
+  assert.equal((await call('POST', '/v1/search', token, { query: 'ur' })).error, 'no_profile');
+  const other = await friend('u2', 'otra_ana', { name: 'Ana' });
+  assert.deepEqual(await search(other, 'ursula'), []);
+
+  const save = (username) => call('PUT', '/v1/profile', token, { username, sharesBooks: true, sharesScreen: false });
+  for (const bad of ['ab', '1abc', 'con espacio', 'ñandú', 'a'.repeat(21), '_abc']) assert.equal((await save(bad)).error, 'bad_username');
+  for (const taken of ['Otra_Ana', 'mimemento']) assert.equal((await save(taken)).error, 'username_taken');
+  const me = await save('@Ursu_la');
+  assert.deepEqual(me.profile, { username: 'ursu_la', sharesBooks: true, sharesScreen: false, shelf: null, followers: 0, requests: 0 });
+
+  for (const query of ['ursu', '@URSU', 'úrs', 'perez', 'ursula p']) assert.deepEqual(await search(other, query), ['ursu_la'], query);
+  for (const query of ['u', 'érez', 'rsu', 'ursu%', 'ursuxla']) assert.deepEqual(await search(other, query), [], query);
+  await call('PATCH', '/v1/me', token, { name: 'Marta' });
+  assert.deepEqual(await search(other, 'mart'), ['ursu_la']);
+  assert.deepEqual(await search(other, 'perez'), []);
+});
+
+test('nadie ve nada hasta que le aceptan, y seguir es en un solo sentido', async () => {
+  const [a, b] = [await friend('f1', 'fa'.padEnd(4, 'a')), await friend('f2', 'fbbb')];
+  assert.equal((await put(b, null, [item('1')])).error, 'no_followers');
+  await follow(a, b);
+  assert.equal((await call('GET', '/v1/me', b.token)).profile.requests, 1);
+  assert.equal((await shelfOf(a, b)).status, 404);
+  assert.equal((await put(b, null, [item('1')])).error, 'no_followers');
+  assert.equal((await accept(a, b)).error, 'no_request');
+
+  const { requests } = await call('GET', '/v1/people', b.token);
+  assert.deepEqual(requests.map(({ id, following, follower }) => [id, following, follower]), [[a.id, null, 'requested']]);
+  await accept(b, a);
+  const { shelf } = await put(b, null, [item('1'), item('2', 'screen')]);
+  assert.deepEqual((await shelfOf(a, b)).items, ['item 1', 'item 2']);
+  assert.equal((await shelfOf(b, a)).status, 404);
+  assert.equal((await call('GET', '/v1/people', a.token)).following[0].following, 'accepted');
+
+  // Volver a pedirlo no deshace nada.
+  await follow(a, b);
+  assert.equal((await shelfOf(a, b)).status, 200);
+  assert.equal((await put(b, 'vieja', [item('3')])).error, 'stale_shelf');
+  const next = await put(b, shelf, [item('3')], { deletes: ['1'] });
+  assert.deepEqual((await shelfOf(a, b)).items, ['item 2', 'item 3']);
+  assert.equal((await call('GET', '/v1/me', b.token)).profile.shelf, next.shelf);
+  await put(b, null, [item('9')], { reset: true });
+  assert.deepEqual((await shelfOf(a, b)).items, ['item 9']);
+});
+
+test('sin seguidores o sin permiso, lo compartido se borra', async () => {
+  const [a, b] = [await friend('g1x', 'gaaa'), await friend('g2x', 'gbbb')];
+  const connect = async () => { await follow(a, b); await accept(b, a); await put(b, null, [item('1'), item('2', 'screen')], { reset: true }); };
+  const count = () => rows('shelf', 'user_id', b.id);
+
+  await connect();
+  const before = (await call('GET', '/v1/me', b.token)).profile.shelf;
+  const off = await call('PUT', '/v1/profile', b.token, { username: 'gbbb', sharesBooks: false, sharesScreen: true });
+  assert.notEqual(off.profile.shelf, before);
+  assert.deepEqual((await shelfOf(a, b)).items, ['item 2']);
+  assert.equal((await put(b, off.profile.shelf, [item('1')])).error, 'stale_shelf');
+  await call('PUT', '/v1/profile', b.token, { username: 'gbbb', sharesBooks: true, sharesScreen: true });
+
+  for (const leave of [
+    () => call('DELETE', `/v1/people/${b.id}/follow`, a.token),
+    () => call('DELETE', `/v1/people/${a.id}/follower`, b.token),
+    () => call('PUT', `/v1/people/${a.id}/block`, b.token),
+  ]) {
+    await connect();
+    assert.equal(count(), 2);
+    await leave();
+    assert.equal(count(), 0);
+    assert.equal((await call('GET', '/v1/me', b.token)).profile.shelf, null);
+    assert.equal((await shelfOf(a, b)).status, 404);
+    await call('DELETE', `/v1/people/${a.id}/block`, b.token);
+  }
+  await connect();
+  await call('DELETE', '/v1/me', a.token);
+  assert.equal(count(), 0);
+});
+
+test('bloquear corta en los dos sentidos y no deja rastro para el otro', async () => {
+  const [a, b] = [await friend('h1', 'haaa'), await friend('h2', 'hbbb')];
+  await follow(a, b); await accept(b, a); await follow(b, a); await accept(a, b);
+  await call('PUT', `/v1/people/${a.id}/block`, b.token);
+  assert.deepEqual([await search(a, 'hbbb'), await search(b, 'haaa')], [[], []]);
+  assert.equal((await follow(a, b)).error, 'no_person');
+  const his = await call('GET', '/v1/people', a.token), hers = await call('GET', '/v1/people', b.token);
+  assert.deepEqual([his.following, his.followers, his.blocked], [[], [], []]);
+  assert.deepEqual(hers.blocked.map(({ username }) => username), ['haaa']);
+  // Quitar el perfil y volver a crearlo no se salta el bloqueo.
+  await call('DELETE', '/v1/profile', a.token);
+  await call('PUT', '/v1/profile', a.token, { username: 'haaa2', sharesBooks: true, sharesScreen: true });
+  assert.deepEqual(await search(a, 'hbbb'), []);
+  await call('DELETE', `/v1/people/${a.id}/block`, b.token);
+  assert.deepEqual(await search(a, 'hbbb'), ['hbbb']);
+});
+
+test('quitar el perfil o la cuenta borra todo lo de amigos, y la pareja sigue', async () => {
+  const { owner, guest } = await couple('k1', 'k2');
+  const other = await friend('k3', 'kccc');
+  const me = await call('PUT', '/v1/profile', owner, { username: 'kaaa', sharesBooks: true, sharesScreen: true });
+  const a = { token: owner, id: me.id };
+  const connect = async () => { await follow(other, a); await accept(a, other); await follow(a, other); await put(a, null, [item('1')], { reset: true }); };
+  const left = () => [rows('profiles', 'user_id', a.id), rows('follows', 'follower_id', a.id), rows('follows', 'followed_id', a.id), rows('shelf', 'user_id', a.id)];
+  await connect();
+  assert.deepEqual(left(), [1, 1, 1, 1]);
+  const gone = await call('DELETE', '/v1/profile', owner);
+  assert.equal(gone.profile, null);
+  assert.equal(gone.pair.partnerName, 'k2');
+  assert.deepEqual(left(), [0, 0, 0, 0]);
+  await call('PUT', '/v1/profile', owner, { username: 'kaaa', sharesBooks: true, sharesScreen: true });
+  await connect();
+  await call('DELETE', '/v1/me', owner);
+  assert.deepEqual(left(), [0, 0, 0, 0]);
+  assert.equal((await call('GET', '/v1/me', guest)).pair, null);
+});
+
+test('las estanterías grandes llegan por páginas y las solicitudes tienen un límite', async () => {
+  const [a, b] = [await friend('l1', 'laaa'), await friend('l2', 'lbbb')];
+  await follow(a, b); await accept(b, a);
+  let shelf = null;
+  for (let start = 0; start < 600; start += 200) {
+    ({ shelf } = await put(b, shelf, Array.from({ length: 200 }, (_, i) => item(`n${start + i}`))));
+  }
+  const first = await shelfOf(a, b), second = await shelfOf(a, b, first.next);
+  assert.equal(new Set([...first.items, ...second.items]).size, 600);
+  assert.equal(second.next, null);
+
+  for (let i = 0; i < 50; i += 1) assert.equal((await follow(a, await friend(`many${i}`, `many${i}`))).status, 200);
+  assert.equal((await follow(a, await friend('many50', 'many50'))).error, 'too_many_requests');
+  assert.equal((await follow(a, a)).error, 'no_person');
+  assert.equal((await put(b, shelf, [{ id: '1', section: 'otra', item: 'x' }])).status, 400);
+  assert.equal((await put(b, shelf, [{ ...item('1'), item: 'x'.repeat(2001) }])).status, 400);
+});
